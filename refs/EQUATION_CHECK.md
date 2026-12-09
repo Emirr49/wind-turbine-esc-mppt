@@ -1,0 +1,26 @@
+# Equation & Parameter Cross-Check
+
+All equations and parameter values used in this project are traced to `refs/`.
+
+| Item | Formula / Value Used | Source File | Page / Eq. / Table | Status |
+|---|---|---|---|---|
+| One-mass drivetrain dynamics | $J \frac{d\omega}{dt} = T_{\text{aero}} - N T_g$ | `38060.pdf` (Jonkman et al. 2009); `STANDARD...pdf` (Johnson et al. 2006) | `38060.pdf` p. 20 (PDF p. 31), Eq. (7-5); `STANDARD...pdf` p. 74 (PDF p. 5), Eq. (7) | Match ($J = I_{\text{Rotor}} + N^2 I_{\text{Gen}}$) |
+| Aerodynamic power & torque | $P_{\text{aero}} = \frac{1}{2}\rho \pi R^2 C_p(\lambda,\beta) v^3$, $T_{\text{aero}} = \frac{1}{2}\rho \pi R^3 \frac{C_p(\lambda,\beta)}{\lambda} v^2$ | `ieee_slootweg_2003b.pdf` (Slootweg et al. 2003); `STANDARD...pdf` | `ieee_slootweg_2003b.pdf` p. 146 (PDF p. 3), Eq. (3); `STANDARD...pdf` p. 73–74, Eqs. (1)–(3) | Match ($\beta = 0^\circ$ in Region II) |
+| Tip-speed ratio | $\lambda = \frac{\omega R}{v}$ | `ieee_slootweg_2003b.pdf`; `STANDARD...pdf` | `ieee_slootweg_2003b.pdf` p. 146; `STANDARD...pdf` p. 73–74 | Match |
+| Rotor radius $R$ | $63.0\text{ m}$ (diameter $126\text{ m}$) | `38060.pdf` | p. 2 (PDF p. 13), Table 1-1 | Match |
+| Hub height $z_{\text{hub}}$ | $90.0\text{ m}$ | `38060.pdf` | p. 2 (PDF p. 13), Table 1-1 | Match |
+| Air density $\rho$ | $1.225\text{ kg/m}^3$ | `38060.pdf` | p. 44 (PDF p. 55) | Match |
+| Gearbox ratio $N$ | $97$ ($97:1$) | `38060.pdf` | p. 14 (PDF p. 25), Table 5-1 | Match |
+| Generator electrical efficiency $\eta_g$ | $0.944$ ($94.4\%$) | `38060.pdf` | p. 14 (PDF p. 25), Table 5-1 | Match (used for electrical power $P_e = \eta_g N T_g \omega$) |
+| Total rotor-side inertia $J$ | $4.047 \times 10^7\text{ kg}\cdot\text{m}^2$ ($\approx 4.05 \times 10^7$) | `38060.pdf` | Table 2-2 (PDF p. 17: $I_{\text{blade,root}} = 11{,}776{,}047$), Table 4-1 (PDF p. 24: $I_{\text{hub}} = 115{,}926$), Table 5-1 (PDF p. 25: $I_{\text{gen}} = 534.116$), Eq. (7-5) | Match: $3 I_{\text{blade,root}} + I_{\text{hub}} + N^2 I_{\text{gen}} = 40{,}469{,}564\text{ kg}\cdot\text{m}^2$ (Note: omits hub-radius parallel-axis offset $\approx 3.3\times 10^6\text{ kg}\cdot\text{m}^2$) |
+| Cut-in / Rated / Cut-out wind | $3.0 / 11.4 / 25.0\text{ m/s}$ | `38060.pdf` | p. 2 (PDF p. 13), Table 1-1 | Match |
+| Rotor speed operating range | $6.9\text{–}12.1\text{ rpm}$ ($0.7226\text{–}1.2671\text{ rad/s}$) | `38060.pdf` | p. 2 (PDF p. 13), Table 1-1 | Match |
+| Max generator torque $T_{g,\max}$ | $47{,}402.91\text{ N}\cdot\text{m}$ | `38060.pdf` | p. 20 (PDF p. 31) & p. 27 (PDF p. 38) | Match |
+| Max generator torque rate $\dot{T}_{g,\max}$ | $15{,}000\text{ N}\cdot\text{m/s}$ | `38060.pdf` | p. 20 (PDF p. 31) & p. 27 (PDF p. 38) | Match |
+| Analytical $C_p(\lambda,\beta)$ form | $C_p(\lambda,\beta) = c_1\left(\frac{c_2}{\lambda_i} - c_3\beta - c_4\beta^{c_5} - c_6\right)e^{-c_7/\lambda_i}$, $\frac{1}{\lambda_i}=\frac{1}{\lambda+c_8\beta}-\frac{c_9}{\beta^3+1}$ | `ieee_slootweg_2003b.pdf` | p. 146 (PDF p. 3), Eqs. (4)–(5) | Differs (coefficients refitted to $\beta=0$ slice of `Cp_Ct_Cq.NREL5MW.txt`) |
+| NREL 5-MW $C_p(\lambda, 0)$ peak | Table: $C_{p,\max} \approx 0.4659$ at $\lambda = 7.5$ | `Cp_Ct_Cq.NREL5MW.txt`; `38060.pdf` | `Cp_Ct_Cq.NREL5MW.txt` col 6 ($\beta=0^\circ$); `38060.pdf` p. 19 (PDF p. 30) | Differs: ROSCO table peaks at $0.4659$ ($\lambda=7.5$) vs. Jonkman (2009) AeroDyn value $0.482$ ($\lambda=7.55$). We use the ROSCO table fit as nominal. |
+| Baseline OTC law (Region II) | $T_g = K_{\text{opt,nom}}\omega_g^2$, with $K_{\text{opt,LSS}} = \frac{1}{2}\rho\pi R^5 \frac{C_{p,\max}}{\lambda_{\text{opt}}^3}$, $K_{\text{opt,HSS}} = \frac{K_{\text{opt,LSS}}}{N^3}$ | `STANDARD...pdf`; `38060.pdf` | `STANDARD...pdf` p. 74 (PDF p. 5), Eqs. (5)–(6); `38060.pdf` p. 19 (PDF p. 30) | Match (note $K_{\text{opt,HSS}}$ is computed from our fitted nominal $C_p$, not Jonkman's $0.0255764\text{ N}\cdot\text{m/rpm}^2$) |
+| Perturbation-based ESC | $u = \hat{u} + a\sin(\omega_d t)$, HPF $\frac{s}{s+\omega_h}$, demod $\xi = \rho\sin(\omega_d t - \phi)$, LPF $\frac{\omega_l}{s+\omega_l}$, integrator $\dot{\hat{u}} = k \xi_{\text{lp}}$ | `data-driven-science-and-engineering...pdf` (Brunton & Kutz 2019) | Ch. 10.3, pp. 365–366 (PDF pp. 388–389), Eqs. (10.23)–(10.26) | Match (added LPF on demodulated signal for turbulence/noise attenuation, standard in Krstic/Brunton Fig. 10.16) |
+| Kaimal turbulent wind PSD (IECKAI) | $S_u(f) = \frac{4 \sigma_u^2 L_u / u_{\text{hub}}}{(1 + 6 f L_u / u_{\text{hub}})^{5/3}}$, synthesized via Shinozuka–Jan spectral representation | `46198.pdf` (Jonkman 2009, TurbSim v1.50); `ieee_slootweg_2003b.pdf` | `46198.pdf` p. 29 (PDF p. 39), Eq. (21); `ieee_slootweg_2003b.pdf` p. 146 cites Shinozuka & Jan [8] | Match |
+| Kaimal integral length scale $L_u$ | $L_u = 8.10\,\Lambda_U$, $\Lambda_U = 0.7 \min(60\text{ m}, z_{\text{hub}}) = 42.0\text{ m}$ ($z_{\text{hub}} = 90\text{ m}$, Ed. 3) $\Rightarrow L_u = 340.2\text{ m}$ | `46198.pdf` | p. 30 (PDF p. 40), Eqs. (22)–(23) | Match |
+| Turbulence standard deviation $\sigma_1$ | $\sigma_1 = \frac{\text{IECturbc}}{100}\, u_{\text{hub}} = \text{TI} \cdot u_{\text{hub}}$ (explicit TI values used instead of IEC NTM formula) | `46198.pdf` | p. 13 (PDF p. 23), Eq. (6) | Match |

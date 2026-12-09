@@ -1,0 +1,11 @@
+# Existing files in folder (ignored as requested)
+Data_Driven_Control_Term_Project*.pdf
+PROMPT.md
+refs/*.pdf
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
