@@ -36,4 +36,7 @@
 - `README.md` — Short guide to folder layout, every file, and reproduction steps.
 
 ## 5. Remaining Limitations
-*(To be updated after final verification.)*
+- **Single-realization turbulence bias:** Under high Kaimal turbulence ($\text{TI} = 12\%$), finite-horizon $v^3$ fluctuations near $\omega_d = 0.18\text{ rad/s}$ inject a realization-dependent bias into the demodulator (causing $-3.02\%$ on `moderate` mismatch while gaining $+1.38\%$ on `large`). Multi-seed ensemble averaging or longer horizons would quantify expected gain.
+- **Region II one-mass model only:** Fixed pitch ($\beta = 0^\circ$), rigid drivetrain, no tower/blade aeroelastic modes, and no Region $2\frac{1}{2}$/3 pitch transition (causing $7.0\%$ rotor-speed overspeed excursions above $12.1\text{ rpm}$ when tracking shifted $\lambda^* = 9.04$ at $v = 9\text{ m/s}$).
+- **Unfiltered speed measurement in $T_g = K\omega_g^2$:** Under high speed noise ($\sigma_\omega = 0.01\text{ rad/s}$), both OTC and ESC trigger $\sim 12\text{–}15\%$ torque-rate limit activations; adding a generator-speed low-pass filter (Jonkman et al., 2009, Sec. 7.1) would reduce torque chatter.
+- **No formal stability proof:** All results are from numerical simulations; no closed-loop stability guarantees are claimed from simulations alone.
