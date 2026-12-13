@@ -2,6 +2,7 @@
 Data_Driven_Control_Term_Project*.pdf
 PROMPT.md
 refs/*.pdf
+refs/*.txt
 
 # Python / OS artifacts
 __pycache__/
