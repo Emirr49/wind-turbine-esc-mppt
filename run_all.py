@@ -15,6 +15,7 @@ from src.plots import (
     plot_noise_robustness,
     plot_sensitivity,
 )
+from src.animate import build_animation
 
 
 def write_csv(path: Path, rows: list[dict]):
@@ -110,7 +111,22 @@ def main():
     plot_noise_robustness(rows, fig_dir / "fig06_noise_robustness.png")
     plot_sensitivity(sens_rows, k_vals, a_vals, fig_dir / "fig07_esc_sensitivity.png")
 
-    print(f"Done! Tables in {tab_dir}/, figures in {fig_dir}/.")
+    # Generate mandatory side-by-side physical animation (MP4 + GIF + still)
+    print("Rendering physical animation (MP4 + GIF + still)...")
+    anim_dir = Path("results/animations")
+    anim_dir.mkdir(parents=True, exist_ok=True)
+    cp_lrg = suite["large"]
+    build_animation(
+        sims[("turb", "large", "low", "OTC")],
+        sims[("turb", "large", "low", "ESC")],
+        k_opt_hss(cp_lrg, params),
+        cp_lrg.lam_opt,
+        anim_dir / "turbine_esc_vs_otc_turb.mp4",
+        anim_dir / "turbine_esc_vs_otc_turb.gif",
+        fig_dir / "fig08_animation_frame.png",
+    )
+
+    print(f"Done! Tables in {tab_dir}/, figures in {fig_dir}/, animations in {anim_dir}/.")
 
 
 if __name__ == "__main__":
