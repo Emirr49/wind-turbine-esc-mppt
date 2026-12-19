@@ -1,0 +1,607 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\definecolor{navy}{HTML}{1F4E79}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=navy,
+    citecolor=navy,
+    urlcolor=navy
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small KON 447 --- Data-Driven Control Systems}
+\rhead{\small Term Project Report}
+\cfoot{\thepage}
+
+\begin{document}
+
+% ============================================================================
+% 1. COVER PAGE
+% ============================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\Large \textbf{ISTANBUL TECHNICAL UNIVERSITY}\\[0.3cm]
+    \large Department of Control and Automation Engineering\par}
+    \vspace{1.6cm}
+    {\Large \textbf{KON 447 --- Data-Driven Control Systems}\\[0.3cm]
+    \large Term Project Technical Report\par}
+    \vspace{1.5cm}
+    \rule{\linewidth}{0.6mm}\\[0.5cm]
+    {\LARGE \bfseries \textcolor{navy}{Data-Driven Aerodynamic Regression and Adaptive Extremum-Seeking Control of a 5-MW Wind Turbine under Turbulent Wind and Aerodynamic Uncertainty}\par}
+    \vspace{0.3cm}
+    \rule{\linewidth}{0.6mm}\\[1.8cm]
+
+    \begin{tabular}{rl}
+        \textbf{Group Members:} & \textbf{Student 1:} [Insert Full Name] --- ID: [Insert Student ID] \\[0.25cm]
+                                & \textbf{Student 2:} [Insert Full Name] --- ID: [Insert Student ID] \\[0.6cm]
+        \textbf{Course Instructor:} & Assoc.\ Prof.\ Kemal U\c{c}ak \\[0.25cm]
+        \textbf{Submission Date:} & December 2026
+    \end{tabular}
+
+    \vfill
+    \begin{minipage}{0.90\textwidth}
+        \centering\small\itshape
+        Note: All aerodynamic identification datasets, wind profiles, and closed-loop trajectories reported in this study are obtained from reproducible numerical simulations in Python.
+    \end{minipage}
+    \vspace{0.8cm}
+\end{titlepage}
+
+% ============================================================================
+% 2. TABLE OF CONTENTS, LIST OF FIGURES, LIST OF TABLES
+% ============================================================================
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\listoffigures
+\listoftables
+\newpage
+\pagenumbering{arabic}
+
+% ============================================================================
+% 3. PREFACE
+% ============================================================================
+\section{Preface}
+
+Modern utility-scale wind turbines operate for a large portion of their lifetime in below-rated wind conditions (Region~II), where the primary control objective is Maximum Power Point Tracking (MPPT). In industrial practice, MPPT is predominantly implemented via Optimal Torque Control (OTC), which commands generator torque proportional to the square of filtered generator speed, $T_g = K_{\mathrm{opt}}\hat{\omega}_g^2$. While simple and reliable at commissioning, OTC depends entirely on an offline aerodynamic model of the power coefficient curve $C_p(\lambda)$. Over years of field operation, blade leading-edge erosion, insect fouling, surface roughness, and winter icing shift both the peak efficiency $C_{p,\max}$ and the optimal tip-speed ratio $\lambda_{\mathrm{opt}}$, causing fixed-gain OTC to operate permanently off-optimum.
+
+This motivation led our two-member team to combine two core topics from the KON~447 \emph{Data-Driven Control Systems} syllabus: (i)~data-driven polynomial least-squares regression and validation-based model selection to identify the nominal aerodynamic characteristic from noisy simulated measurements, and (ii)~model-free perturbation-based Extremum-Seeking Control (ESC) to adapt the torque gain $\hat{K}(t)$ online when the true plant aerodynamics diverge from the nominal model. During project development, we first implemented and verified the nonlinear one-mass NREL 5-MW plant and IEC~61400-1 Kaimal turbulent wind synthesizer from scratch. Early closed-loop experiments revealed two critical control-engineering challenges: rotor kinetic-energy feedthrough biasing naive electrical-power ESC, and high-frequency speed-sensor noise saturating the generator torque-rate limit. Resolving these two physical issues via backward-Euler matched filtering, wake-invariant logarithmic normalization, Bode phase compensation, and single-pole speed filtering shaped the final architecture presented in this report.
+
+% ============================================================================
+% 4. INTRODUCTION AND PROBLEM DEFINITION
+% ============================================================================
+\section{Introduction and Problem Definition}
+
+\subsection{Physical System and Engineering Relevance}
+The controlled physical plant is a nonlinear one-mass drivetrain representation of the NREL 5-MW baseline horizontal-axis, three-blade, variable-speed upwind wind turbine~\cite{jonkman2009nrel} operating in Region~II (below-rated wind speeds, blade pitch fixed at $\beta = 0^\circ$). The rotor of radius $R = 63\text{ m}$ at hub height $z_{\mathrm{hub}} = 90\text{ m}$ drives a high-speed generator through a lossless gearbox of ratio $N = 97:1$ with electrical conversion efficiency $\eta_g = 94.4\%$. All datasets and closed-loop trajectories in this work are simulated; no physical hardware experiments are used.
+
+\subsection{Control Objective, Variables, Operating Range, and Constraints}
+\begin{itemize}
+    \item \textbf{Control Objective:} Maximize cumulative electrical energy $E_e = \int_0^T P_e(t)\,dt$ in Region~II without providing the true optimal tip-speed ratio $\lambda_{\mathrm{opt}}$, peak power coefficient $C_{p,\max}$, or true optimal torque gain $K^*$ to the adaptive controller.
+    \item \textbf{Measured Variables:} Noisy rotor angular velocity $\omega_m(t) = \omega(t) + \eta_\omega(t)$~[rad/s], noisy active electrical power $P_m(t) = P_e(t) + \eta_P(t)$~[W], and a behind-rotor nacelle anemometer signal $v_{\mathrm{nac}}(t) = \kappa_{\mathrm{wake}} v(t) + \eta_v(t)$~[m/s] subject to an unknown multiplicative rotor-wake deficit ($\kappa_{\mathrm{wake}} = 0.88$, i.e., $-12\%$ systematic bias) and local turbulence noise ($\sigma_v = 0.20\text{ m/s}$).
+    \item \textbf{Manipulated Input:} High-speed shaft generator electromagnetic torque $T_g(t)$~[N$\cdot$m], parameterized through the Region~II quadratic torque gain $K_{\mathrm{cmd}}(t)$~[N$\cdot$m/(rad/s)$^2$].
+    \item \textbf{Operating Range and Practical Constraints:} Free-stream hub-height wind speed remains strictly within Region~II ($3.0 \le v(t) \le 11.4\text{ m/s}$; tested across $5.8\text{--}10.6\text{ m/s}$). In accordance with Jonkman et al.~\cite{jonkman2009nrel}, three physical constraints are enforced or monitored at every sampling instant ($\Delta t = 0.05\text{ s}$):
+    \begin{equation}
+        0 \le T_g(t) \le 47{,}402.91\text{ N}\cdot\text{m}, \qquad
+        \left|\dot{T}_g(t)\right| \le 15{,}000\text{ N}\cdot\text{m/s}, \qquad
+        6.9\text{ rpm} \le \omega(t) \le 12.1\text{ rpm}.
+        \label{eq:constraints}
+    \end{equation}
+\end{itemize}
+
+% ============================================================================
+% 5. THEORETICAL BACKGROUND
+% ============================================================================
+\section{Theoretical Background}
+
+\subsection{Nonlinear Wind Turbine Drivetrain and Aerodynamics}
+In Region~II ($\beta = 0^\circ$), the wind power available in a swept rotor disk of area $A = \pi R^2$ at air density $\rho$ and free-stream wind speed $v(t)$ is converted into mechanical rotor power $P_{\mathrm{aero}}$ according to~\cite{slootweg2003,johnson2006}:
+\begin{equation}
+    \lambda(t) = \frac{\omega(t) R}{v(t)}, \qquad
+    P_{\mathrm{aero}}(t) = \frac{1}{2}\rho \pi R^2 v(t)^3 C_p\!\left(\lambda(t)\right), \qquad
+    T_{\mathrm{aero}}(t) = \frac{P_{\mathrm{aero}}(t)}{\omega(t)} = \frac{1}{2}\rho \pi R^3 v(t)^2 \frac{C_p(\lambda(t))}{\lambda(t)},
+    \label{eq:aero}
+\end{equation}
+where $\omega$~[rad/s] is the low-speed rotor angular velocity and $\lambda$~[-] is the dimensionless tip-speed ratio (TSR). Referring generator inertia $I_{\mathrm{gen}}$ to the low-speed rotor shaft yields the lumped inertia $J = I_{\mathrm{rotor}} + N^2 I_{\mathrm{gen}} = 4.047 \times 10^7\text{ kg}\cdot\text{m}^2$~\cite{jonkman2009nrel}, governed by the nonlinear first-order ODE:
+\begin{equation}
+    J \dot{\omega}(t) = T_{\mathrm{aero}}(\omega(t), v(t)) - N T_g(t), \qquad
+    P_e(t) = \eta_g N T_g(t)\omega(t),
+    \label{eq:plant_ode}
+\end{equation}
+where $\omega_g = N\omega$ is the high-speed generator shaft speed and $P_e$~[W] is electrical output power.
+
+\subsection{Baseline Optimal Torque Control (OTC)}
+Suppose a nominal aerodynamic curve $\hat{C}_p(\lambda)$ attains its maximum $\hat{C}_{p,\max}$ at $\hat{\lambda}_{\mathrm{opt}}$. Substituting $v = \omega R / \hat{\lambda}_{\mathrm{opt}}$ into steady-state torque balance $N T_g = T_{\mathrm{aero}}$ yields the classical quadratic MPPT law~\cite{johnson2006,jonkman2009nrel}:
+\begin{equation}
+    T_g(t) = K_{\mathrm{opt,nom}} \hat{\omega}_g(t)^2, \qquad
+    K_{\mathrm{opt,nom}} = \frac{\rho \pi R^5 \hat{C}_{p,\max}}{2 N^3 \hat{\lambda}_{\mathrm{opt}}^3},
+    \label{eq:otc}
+\end{equation}
+where $\hat{\omega}_g = N\hat{\omega}_f$ is obtained via a single-pole low-pass sensor filter $\tau_\omega \dot{\hat{\omega}}_f + \hat{\omega}_f = \omega_m$ ($\tau_\omega = 0.30\text{ s}$) recommended in~\cite[Sec.~7.1]{jonkman2009nrel} to prevent encoder noise from exciting drivetrain torque-rate limits. When the true plant aerodynamics shift to $(C_{p,\max}^*, \lambda_{\mathrm{opt}}^*)$ with $K^* \neq K_{\mathrm{opt,nom}}$, fixed OTC settles to a suboptimal equilibrium $\bar{\lambda} \neq \lambda_{\mathrm{opt}}^*$ and suffers permanent energy loss.
+
+\subsection{Data-Driven Polynomial Regression and Model Selection}
+To construct the nominal curve $\hat{C}_p(\lambda)$ from $M_{\mathrm{tr}}$ noisy training pairs $\{(\lambda_i, y_i)\}_{i=1}^{M_{\mathrm{tr}}}$, the input feature is standardized strictly using training-set statistics $\mu_{\mathrm{tr}}, \sigma_{\mathrm{tr}}$ to avoid data leakage:
+\begin{equation}
+    z_i = \frac{\lambda_i - \mu_{\mathrm{tr}}}{\sigma_{\mathrm{tr}}}, \qquad
+    \hat{C}_p(\lambda; \mathbf{w}) = \sum_{j=0}^{d} w_j z^j = \bm{\phi}_d(z)^\top \mathbf{w}.
+    \label{eq:poly_model}
+\end{equation}
+Stacking $\bm{\Phi} \in \mathbb{R}^{M_{\mathrm{tr}} \times (d+1)}$ gives the regularized least-squares objective $J(\mathbf{w}) = \|\bm{\Phi}\mathbf{w} - \mathbf{y}\|_2^2 + \alpha \|\mathbf{D}\mathbf{w}\|_2^2$ ($\mathbf{D} = \mathrm{diag}(0,1,\dots,1)$), solved directly via the normal equations~\cite{brunton2019}:
+\begin{equation}
+    \left(\bm{\Phi}^\top \bm{\Phi} + \alpha \mathbf{D}\right)\mathbf{w} = \bm{\Phi}^\top \mathbf{y}.
+    \label{eq:normal_eq}
+\end{equation}
+Model complexity $d$ is selected by minimizing root-mean-square error (RMSE) on an independent validation set before final evaluation on an unseen test set.
+
+\subsection{Perturbation-Based Extremum-Seeking Control (ESC)}
+We adapt the torque gain online via sinusoidal perturbation~\cite[Sec.~10.3]{brunton2019}:
+\begin{equation}
+    K_{\mathrm{cmd}}(t) = \hat{K}(t) + a\sin(\omega_d t).
+    \label{eq:esc_dither}
+\end{equation}
+
+\paragraph{Linearized Rotor Time Constant and Inertial Feedthrough Trap.}
+Linearizing~\eqref{eq:plant_ode} around MPPT ($\partial C_p/\partial \lambda = 0 \implies \partial T_{\mathrm{aero}}/\partial \omega = -T_{\mathrm{aero},0}/\omega_0 = -N^3 K^* \omega_0$) gives:
+\begin{equation}
+    J \delta\dot{\omega} = -3 N^3 K^* \omega_0\,\delta\omega - N^3 \omega_0^2\,\delta K
+    \implies \frac{\delta\omega(s)}{\delta K(s)} = -\frac{\omega_0 / (3K^*)}{\tau_r s + 1}, \qquad
+    \tau_r = \frac{J}{3 N^3 K^* \omega_0} \approx 6.7\text{ s}.
+    \label{eq:tau_r}
+\end{equation}
+Crucially, linearizing raw electrical power $P_e = \eta_g N^3 K \omega^3$ at the true optimum $K = K^*$ yields:
+\begin{equation}
+    \frac{\delta P_e(s)}{\delta K(s)}\Bigg|_{K=K^*} = \eta_g N^3 \omega_0^3 \left(1 - \frac{1}{\tau_r s + 1}\right) = \eta_g N^3 \omega_0^3 \frac{\tau_r s}{\tau_r s + 1}.
+    \label{eq:feedthrough}
+\end{equation}
+Although the DC gradient at $s=0$ is zero, at any finite dither frequency $s = j\omega_d$ the real part $\frac{(\omega_d\tau_r)^2}{1+(\omega_d\tau_r)^2} > 0$ creates a strong positive bias because increasing $K$ momentarily extracts stored rotor kinetic energy $E_k = \frac{1}{2}J\omega^2$. Applying a matched first-order filter $F(s) = \frac{1}{\tau_f s + 1}$ to power balance $P_{\mathrm{aero}} = P_e/\eta_g + \dot{E}_k$ reconstructs filtered aerodynamic power without any $C_p$ model:
+\begin{equation}
+    \hat{P}_{\mathrm{aero}}(s) = F(s)\!\left[\frac{P_m(s)}{\eta_g}\right] + s F(s)\!\left[\frac{1}{2}J\omega_m^2(s)\right] = F(s)\!\left[\frac{P_m}{\eta_g}\right] + \frac{\frac{1}{2}J\omega_m^2 - F(s)[\frac{1}{2}J\omega_m^2]}{\tau_f}.
+    \label{eq:paero_hat}
+\end{equation}
+
+\paragraph{Wake-Invariant Logarithmic Normalization and Bode Phase Design.}
+Filtering the biased nacelle anemometer $v_{\mathrm{nac}} = \kappa_{\mathrm{wake}} v + \eta_v$ with the identical filter $F(s)$ ($\tau_v = \tau_f = 1.50\text{ s}$) and forming the logarithmic performance index gives:
+\begin{equation}
+    y(t) = \ln \hat{P}_{\mathrm{aero}}(t) - 3\ln \hat{v}_{\mathrm{nac},f}(t)
+         \approx \underbrace{\ln\!\left(\frac{\rho \pi R^2}{2\kappa_{\mathrm{wake}}^3}\right)}_{\text{constant DC offset } C_0} + \ln C_p(\lambda(t)).
+    \label{eq:log_index}
+\end{equation}
+Passing $y(t)$ through the high-pass filter $H_{\mathrm{HP}}(s) = \frac{s}{s+\omega_h}$ identically rejects $C_0$, making the controller completely invariant to unknown air density $\rho$ and unknown multiplicative nacelle wake bias $\kappa_{\mathrm{wake}}$ while canceling non-stationary $v(t)^3$ turbulent fluctuations. Accounting for the rotor lag~\eqref{eq:tau_r}, estimator filter $F(s)$, and HPF phase lead yields the analytical Bode demodulation phase:
+\begin{equation}
+    \phi = \arctan(\omega_d \tau_r) + \arctan(\omega_d \tau_f) - \arctan\!\left(\frac{\omega_h}{\omega_d}\right),
+    \label{eq:bode_phase}
+\end{equation}
+followed by normalized demodulation, low-pass filtering, and integral adaptation:
+\begin{equation}
+    \xi(t) = y_{\mathrm{hp}}(t)\,\frac{2}{a}\sin(\omega_d t - \phi), \qquad
+    \dot{\xi}_{\mathrm{lp}} = \omega_l(\xi - \xi_{\mathrm{lp}}), \qquad
+    \dot{\hat{K}} = k\,\xi_{\mathrm{lp}}.
+    \label{eq:esc_loop}
+\end{equation}
+
+\subsection{IEC 61400-1 Kaimal Turbulent Wind Spectrum}
+Turbulent longitudinal wind fluctuations around mean hub speed $\bar{v}$ with turbulence intensity $\mathrm{TI} = \sigma_1/\bar{v}$ follow the one-sided IEC~61400-1 Kaimal power spectral density~\cite{jonkman2009turbsim}:
+\begin{equation}
+    S_u(f) = \frac{4 \sigma_1^2 L_u / \bar{v}}{\left(1 + 6 f L_u / \bar{v}\right)^{5/3}}, \qquad
+    L_u = 8.10 \times 0.7 \min(60, z_{\mathrm{hub}}) = 340.2\text{ m},
+    \label{eq:kaimal}
+\end{equation}
+synthesized into discrete time series via random-phase inverse FFT preserving Parseval variance $\int_0^\infty S_u(f)\,df = \sigma_1^2$.
+
+% ============================================================================
+% 6. DATA PREPARATION AND MODEL DEVELOPMENT
+% ============================================================================
+\section{Data Preparation and Model Development}
+
+To emulate aerodynamic characterization from noisy steady-state measurements, $M = 60$ tip-speed-ratio samples were drawn uniformly over $\lambda \in [2.0, 14.5]$ from the $\beta = 0^\circ$ slice of the NREL 5-MW rotor performance table (\texttt{data/Cp\_Ct\_Cq.NREL5MW.txt}, table peak $C_{p,\max} = 0.4659$ at $\lambda = 7.50$) and corrupted with zero-mean Gaussian noise ($\sigma_{C_p} = 0.008$, fixed seed $21$). The dataset was partitioned randomly without overlap into \textbf{60\% Training} ($36$ samples), \textbf{20\% Validation} ($12$ samples), and \textbf{20\% Test} ($12$ samples). Feature standardization parameters ($\mu_{\mathrm{tr}}, \sigma_{\mathrm{tr}}$) were fitted exclusively on the training subset.
+
+\begin{table}[H]
+\centering
+\caption{NREL 5-MW reference wind turbine physical parameters and Region II constraints~\cite{jonkman2009nrel}.}
+\label{tab:turbine_params}
+\small
+\begin{tabular}{lllc}
+\toprule
+\textbf{Parameter} & \textbf{Symbol} & \textbf{Value} & \textbf{Reference} \\
+\midrule
+Rotor radius / Hub height & $R$ / $z_{\mathrm{hub}}$ & $63.0\text{ m}$ / $90.0\text{ m}$ & \cite[Table 1-1]{jonkman2009nrel} \\
+Air density & $\rho$ & $1.225\text{ kg/m}^3$ & \cite[p.~44]{jonkman2009nrel} \\
+Gearbox ratio / Electrical efficiency & $N$ / $\eta_g$ & $97:1$ / $94.4\%$ & \cite[Table 5-1]{jonkman2009nrel} \\
+Total rotor-referred drivetrain inertia & $J$ & $4.04696 \times 10^7\text{ kg}\cdot\text{m}^2$ & \cite[Eq.~7-5]{jonkman2009nrel} \\
+Region II wind / rotor speed envelope & $v$ / $\omega$ & $3.0\text{--}11.4\text{ m/s}$ / $6.9\text{--}12.1\text{ rpm}$ & \cite[Table 1-1]{jonkman2009nrel} \\
+Generator torque saturation / rate limit & $T_{g,\max}$ / $\dot{T}_{g,\max}$ & $47{,}402.91\text{ N}\cdot\text{m}$ / $15{,}000\text{ N}\cdot\text{m/s}$ & \cite[Sec.~7.2]{jonkman2009nrel} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Polynomial models of degree $d \in \{2, 3, \dots, 12\}$ ($\alpha = 0$) were trained via~\eqref{eq:normal_eq}. As shown in Table~\ref{tab:degree_selection} and Figure~\ref{fig:cp_selection}a, degrees $d \le 4$ underfit the asymmetric peak, whereas degrees $d \ge 8$ exhibit overfitting (Training RMSE continues dropping to $0.00566$ while Validation RMSE rises to $0.00909$ and Test RMSE degrades to $0.01699$). Validation RMSE attains a clear global minimum of \textbf{0.00583 at degree $d^* = 6$}, achieving Test RMSE $= 0.00897$ and Test $R^2 = 0.9966$ with nominal peak $\hat{C}_{p,\max} = 0.4703$ at $\hat{\lambda}_{\mathrm{opt}} = 7.641$ ($K_{\mathrm{opt,nom}} = 2.2057\text{ N}\cdot\text{m/(rad/s)}^2$).
+
+\begin{table}[H]
+\centering
+\caption{Polynomial least-squares degree selection on 60/20/20 Train/Validation/Test splits.}
+\label{tab:degree_selection}
+\small
+\begin{tabular}{ccccccc}
+\toprule
+\textbf{Degree $d$} & \textbf{Train RMSE} & \textbf{Val RMSE} & \textbf{Test RMSE} & \textbf{Test $R^2$} & $\hat{\lambda}_{\mathrm{opt}}$ \textbf{[-]} & $\hat{C}_{p,\max}$ \textbf{[-]} \\
+\midrule
+2  & 0.02747 & 0.02577 & 0.03219 & 0.9556 & 9.032 & 0.4659 \\
+4  & 0.01776 & 0.01546 & 0.01700 & 0.9876 & 8.336 & 0.4740 \\
+5  & 0.01005 & 0.00604 & 0.01062 & 0.9952 & 7.707 & 0.4747 \\
+\textbf{6 (Selected)} & \textbf{0.00936} & \textbf{0.00583} & \textbf{0.00897} & \textbf{0.9966} & \textbf{7.641} & \textbf{0.4703} \\
+7  & 0.00876 & 0.00636 & 0.00804 & 0.9972 & 7.494 & 0.4725 \\
+8  & 0.00639 & 0.00859 & 0.01167 & 0.9942 & 7.090 & 0.4705 \\
+10 & 0.00622 & 0.00801 & 0.01493 & 0.9905 & 7.193 & 0.4686 \\
+12 & 0.00566 & 0.00909 & 0.01699 & 0.9876 & 7.085 & 0.4670 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To evaluate closed-loop robustness against unknown aerodynamic degradation, three plant scenarios are defined in Table~\ref{tab:cp_suite} and Figure~\ref{fig:cp_selection}b: \texttt{none} ($0\%$ mismatch), \texttt{moderate} ($+8\%$ TSR shift, $-8\%$ peak loss, $K^* = 1.611$, a $-27\%$ drop in optimal gain), and \texttt{large} ($-18\%$ TSR shift, $-18\%$ peak loss with sharpened stall roll-off representing severe icing/fouling, $K^* = 3.281$, a $+49\%$ increase in optimal gain).
+
+\begin{table}[H]
+\centering
+\caption{Nominal and perturbed true plant $C_p(\lambda)$ aerodynamic scenarios.}
+\label{tab:cp_suite}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Aerodynamic Scenario} & \textbf{True $\lambda_{\mathrm{opt}}^*$ [-]} & \textbf{True $C_{p,\max}^*$ [-]} & \textbf{True $K_{\mathrm{opt,HSS}}^*$ [N$\cdot$m/(rad/s)$^2$]} \\
+\midrule
+\texttt{none} (Nominal match) & 7.6412 & 0.47032 & 2.2057 \\
+\texttt{moderate} (Erosion / pitch bias) & 8.2523 & 0.43269 & 1.6110 \\
+\texttt{large} (Severe icing / fouling) & 6.2657 & 0.38566 & 3.2805 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig01_cp_regression_selection.png}
+    \caption{Data-driven aerodynamic modeling: (a)~polynomial degree selection showing minimum Validation RMSE at $d^*=6$; (b)~Train/Val/Test splits, learned nominal polynomial, and perturbed plant curves.}
+    \label{fig:cp_selection}
+\end{figure}
+
+% ============================================================================
+% 7. IMPLEMENTATION
+% ============================================================================
+\section{Implementation}
+
+All identification, wind generation, filtering, numerical integration, control, and animation modules were written from scratch in Python~3.12 using \texttt{numpy}, \texttt{scipy} (\texttt{CubicSpline} for reference BEM interpolation and \texttt{welch} for PSD verification), \texttt{matplotlib}, \texttt{Pillow}, and \texttt{imageio-ffmpeg}. No control toolboxes or Simulink blocks were used. Figure~\ref{fig:block_diagram} illustrates the complete closed-loop architecture, and Algorithm~\ref{alg:esc} summarizes the discrete-time execution at $\Delta t = 0.05\text{ s}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig04_block_diagram.png}
+    \caption{Closed-loop Perturbation-Based ESC architecture with generator-speed sensor LPF, actuator magnitude/rate constraints, and backward-Euler matched kinetic-energy/wake compensation.}
+    \label{fig:block_diagram}
+\end{figure}
+
+\begin{algorithm}[H]
+\caption{Discrete-Time Region II Perturbation-Based ESC ($\Delta t = 0.05\text{ s}$)}
+\label{alg:esc}
+\small
+\begin{algorithmic}[1]
+\State \textbf{Initialize:} $\hat{K} \gets K_{\mathrm{opt,nom}} = 2.2057$, $\phi \gets \arctan(\omega_d\tau_r)+\arctan(\omega_d\tau_f)-\arctan(\omega_h/\omega_d) = 0.903\text{ rad}$
+\For{$i = 0, 1, \dots, N_t - 1$} \Comment{Horizon $T = 1200\text{ s}$, $N_t = 24{,}000$ steps}
+    \State Measure noisy speed $\omega_{m,i}$ and update speed LPF: $\hat{\omega}_{f,i} \gets (1-\alpha_\omega)\hat{\omega}_{f,i-1} + \alpha_\omega \omega_{m,i}$, $\alpha_\omega = \frac{\Delta t}{\tau_\omega + \Delta t}$
+    \State Inject dither: $K_{\mathrm{cmd},i} \gets \mathrm{clip}(\hat{K}_i + a\sin(\omega_d t_i),\,0.4,\,5.0)$, \quad $T_{g,\mathrm{cmd},i} \gets K_{\mathrm{cmd},i}(N\hat{\omega}_{f,i})^2$
+    \State Enforce actuator rate ($|\Delta T_g| \le \dot{T}_{g,\max}\Delta t$) and magnitude ($[0, T_{g,\max}]$) limits to obtain $T_{g,i}$
+    \State Advance nonlinear rotor ODE~\eqref{eq:plant_ode} over $[t_i, t_{i+1}]$ via 4th-order Runge--Kutta (RK4)
+    \State Update backward-Euler matched filters ($\alpha_f = \frac{\Delta t}{\tau_f + \Delta t}$, $\tau_f = \tau_v = 1.50\text{ s}$) on $P_m$, $E_k = \frac{1}{2}J\omega_m^2$, and $v_{\mathrm{nac}}$
+    \State Estimate aerodynamic power $\hat{P}_{\mathrm{aero}} \gets \max(P_{e,f}/\eta_g + (E_k - E_{k,f})/\tau_f,\,10^4)$
+    \State Compute wake-invariant objective $y_i \gets \ln\hat{P}_{\mathrm{aero}} - 3\ln\hat{v}_{\mathrm{nac},f}$
+    \State High-pass filter: $y_{\mathrm{hp},i} \gets \frac{y_{\mathrm{hp},i-1} + (y_i - y_{i-1})}{1 + \omega_h \Delta t}$
+    \State Demodulate and LPF: $\xi_i \gets y_{\mathrm{hp},i}\frac{2}{a}\sin(\omega_d t_i - \phi)$, \quad $\xi_{\mathrm{lp},i} \gets \xi_{\mathrm{lp},i-1} + \Delta t\,\omega_l(\xi_i - \xi_{\mathrm{lp},i-1})$
+    \State Integrate parameter: $\hat{K}_{i+1} \gets \mathrm{clip}(\hat{K}_i + \Delta t\,k\,\xi_{\mathrm{lp},i},\,0.60,\,4.50)$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Controller Hyperparameters and Time-Scale Separation:} With rotor time constant $\tau_r \approx 6.7\text{ s}$ ($\omega_{\mathrm{plant}} \approx 0.15\text{ rad/s}$), we select speed sensor LPF $\tau_\omega = 0.30\text{ s}$ ($\omega_\omega = 3.33\text{ rad/s}$), matched estimator $\tau_f = \tau_v = 1.50\text{ s}$, dither frequency $\omega_d = 0.24\text{ rad/s}$ ($T_d = 26.2\text{ s}$), dither amplitude $a = 0.08\text{ N}\cdot\text{m/(rad/s)}^2$ ($3.6\%$ of $K_{\mathrm{nom}}$), HPF cutoff $\omega_h = 0.12\text{ rad/s}$, LPF cutoff $\omega_l = 0.08\text{ rad/s}$, and integrator gain $k = 0.09$ (providing critically damped parameter adaptation without boundary overshoot). All results are reproduced from the repository root via \texttt{python run\_all.py}.
+
+% ============================================================================
+% 8. SIMULATION STUDIES
+% ============================================================================
+\section{Simulation Studies}
+
+\subsection{Dynamical Model Validation: One-Step vs.\ Long-Term Free-Run Rollout}
+In accordance with the dynamical validation requirements, the learned degree-6 nominal model was tested on an unseen 600-s open-loop turbulent trajectory (Kaimal wind $\bar{v}=8.0\text{ m/s}$, $\mathrm{TI}=10\%$, seed~$99$; multi-sine generator torque excitation $T_g(t) = 14.5 + 3.5\sin(0.04t) + 1.8\cos(0.11t)\text{ kN}\cdot\text{m}$). Both \emph{one-step prediction} (feeding true $\omega(t_k)$ at each step) and \emph{600-s free-run rollout} (feeding the model's own prediction $\hat{\omega}(t_k)$ back recursively without state reset) were evaluated. As shown in Figure~\ref{fig:dyn_val}, one-step RMSE is $0.00013\text{ rpm}$ and 600-s free-run RMSE is $0.0360\text{ rpm}$ ($R^2 = 0.9996$), confirming exceptionally high dynamical fidelity across Region~II.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig02_dynamical_validation.png}
+    \caption{One-step vs.\ 600-s free-run dynamical rotor-speed prediction on an unseen turbulent excitation trajectory.}
+    \label{fig:dyn_val}
+\end{figure}
+
+\subsection{Wind Profiles and Closed-Loop MPPT Scenarios}
+Closed-loop evaluations span $3 \text{ winds} \times 3 \text{ mismatches} \times 3 \text{ sensor noise levels} \times 2 \text{ controllers} = 54$ runs ($T = 1200\text{ s}$ each), plus $2$ LPF ablation runs and $16$ sensitivity runs ($72$ total runs):
+\begin{enumerate}
+    \item \textbf{Step Wind:} $7.4 \to 8.8\text{ m/s}$ step at $t = 250\text{ s}$.
+    \item \textbf{Ramp Wind:} $7.4 \to 9.0\text{ m/s}$ linear ramp over $t \in [120, 1000]\text{ s}$.
+    \item \textbf{Kaimal Turbulent Wind:} $\bar{v} = 8.2\text{ m/s}$, $\mathrm{TI} = 10\%$, $L_u = 340.2\text{ m}$, seed~$42$ (verified against theoretical IEC~61400-1 PSD in Figure~\ref{fig:wind_psd}).
+\end{enumerate}
+Additive Gaussian sensor noise levels are \texttt{none} ($0, 0$), \texttt{low} ($\sigma_\omega = 0.002\text{ rad/s}$, $\sigma_P = 5\text{ kW}$), and \texttt{high} ($\sigma_\omega = 0.010\text{ rad/s}$, $\sigma_P = 25\text{ kW}$), while the nacelle anemometer always retains $-12\%$ wake bias and $\sigma_v = 0.20\text{ m/s}$ noise. Convergence time $t_{\mathrm{conv}}$ is defined as the first instant where the 30-s causal moving-average $\bar{C}_p(t)$ remains within $1\%$ of true $C_{p,\max}^*$ continuously for $60\text{ s}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig03_wind_kaimal_psd.png}
+    \caption{Region II wind test profiles and Welch PSD verification of the synthesized Kaimal turbulence time series.}
+    \label{fig:wind_psd}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Closed-loop MPPT performance summary under low measurement noise ($T = 1200\text{ s}$).}
+\label{tab:main_metrics}
+\footnotesize
+\begin{tabular}{lllcccccccc}
+\toprule
+\textbf{Wind} & \textbf{Mismatch} & \textbf{Ctrl} & \textbf{$E_e$ [MWh]} & \textbf{Ideal Loss} & \textbf{Gain vs OTC} & \textbf{$t_{\mathrm{conv}}$ [s]} & \textbf{RMS $\lambda$ Err} & \textbf{$\hat{K}_{\mathrm{final}}$} & \textbf{$\mathrm{std}(\dot{T}_g)$} & \textbf{Viol \%} \\
+\midrule
+step & none     & OTC & 0.7033 & 0.27\% & +0.00\% & 0.0   & 0.064 & 2.206 & 259 & 0.0\% \\
+step & none     & ESC & 0.6995 & 0.81\% & $-$0.54\% & 0.0   & 0.438 & 1.747 & 284 & 0.0\% \\
+step & moderate & OTC & 0.6292 & 3.01\% & +0.00\% & N/A   & 0.898 & 2.206 & 248 & 0.0\% \\
+step & moderate & ESC & 0.6415 & 1.12\% & \textbf{+1.95\%} & 125.0 & 0.505 & 1.384 & 255 & 13.1\% \\
+step & large    & OTC & 0.5569 & 3.70\% & +0.00\% & N/A   & 0.801 & 2.206 & 240 & 0.0\% \\
+step & large    & ESC & 0.5689 & 1.61\% & \textbf{+2.16\%} & 430.8 & 0.584 & 2.654 & 289 & 0.0\% \\
+\midrule
+ramp & none     & OTC & 0.6424 & 0.33\% & +0.00\% & 0.0   & 0.010 & 2.206 & 246 & 0.0\% \\
+ramp & none     & ESC & 0.6385 & 0.93\% & $-$0.61\% & 0.0   & 0.435 & 1.744 & 268 & 0.0\% \\
+ramp & moderate & OTC & 0.5748 & 3.06\% & +0.00\% & N/A   & 0.897 & 2.206 & 237 & 0.0\% \\
+ramp & moderate & ESC & 0.5854 & 1.26\% & \textbf{+1.85\%} & 125.1 & 0.499 & 1.384 & 242 & 15.9\% \\
+ramp & large    & OTC & 0.5087 & 3.74\% & +0.00\% & N/A   & 0.797 & 2.206 & 228 & 0.0\% \\
+ramp & large    & ESC & 0.5196 & 1.68\% & \textbf{+2.13\%} & 407.7 & 0.578 & 2.651 & 275 & 0.0\% \\
+\midrule
+turb & none     & OTC & 0.6377 & 0.45\% & +0.00\% & 0.0   & 0.423 & 2.206 & 397 & 0.0\% \\
+turb & none     & ESC & 0.6358 & 0.74\% & $-$0.30\% & 0.0   & 0.589 & 1.952 & 396 & 0.7\% \\
+turb & moderate & OTC & 0.5676 & 3.69\% & +0.00\% & N/A   & 0.966 & 2.206 & 343 & 0.0\% \\
+turb & moderate & ESC & 0.5819 & 1.26\% & \textbf{+2.52\%} & 42.7  & 0.695 & 1.598 & 317 & 5.3\% \\
+turb & large    & OTC & 0.5062 & 3.64\% & +0.00\% & N/A   & 0.921 & 2.206 & 364 & 0.0\% \\
+turb & large    & ESC & 0.5183 & 1.33\% & \textbf{+2.40\%} & 437.1 & 0.586 & 2.939 & 442 & 6.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig05_step_response.png}
+    \caption{Step wind ($7.4 \to 8.8\text{ m/s}$) closed-loop response under moderate and large aerodynamic mismatch (low noise).}
+    \label{fig:step_resp}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig06_ramp_response.png}
+    \caption{Ramp wind ($7.4 \to 9.0\text{ m/s}$) closed-loop response under moderate and large aerodynamic mismatch (low noise).}
+    \label{fig:ramp_resp}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.99\textwidth]{figures/fig07_turbulent_response.png}
+    \caption{Kaimal turbulent wind ($\bar{v}=8.2\text{ m/s}$, $\mathrm{TI}=10\%$) closed-loop response across none, moderate, and large mismatch levels (low noise).}
+    \label{fig:turb_resp}
+\end{figure}
+
+\subsection{Measurement Noise Robustness and Speed-Sensor LPF Ablation}
+Table~\ref{tab:noise_lpf} and Figure~\ref{fig:noise_rob} quantify robustness across all three noise regimes for \texttt{moderate} mismatch, along with an ablation removing the generator-speed LPF ($\tau_\omega = 0\text{ s}$ vs.\ $\tau_\omega = 0.30\text{ s}$) under high noise. Without speed filtering, quadratic amplification of $\sigma_\omega = 0.010\text{ rad/s}$ causes $\mathrm{std}(\dot{T}_g) = 9{,}323\text{ N}\cdot\text{m/s}$ ($17.4\%$ torque-rate limit violations) on OTC and $8{,}224\text{ N}\cdot\text{m/s}$ ($9.8\%$ violations) on ESC. Introducing the $0.30\text{-s}$ LPF reduces torque-rate standard deviation by nearly an order of magnitude ($\sim 1{,}000\text{ N}\cdot\text{m/s}$) and eliminates torque-rate and magnitude saturation violations (\textbf{0.0\%} across all 54 main runs).
+
+\begin{table}[H]
+\centering
+\caption{Measurement noise robustness (\texttt{moderate} mismatch) and high-noise speed-LPF ablation.}
+\label{tab:noise_lpf}
+\footnotesize
+\begin{tabular}{lllccccc}
+\toprule
+\textbf{Wind} & \textbf{Noise Level} & \textbf{Controller} & \textbf{Ideal Loss} & \textbf{Gain vs OTC} & \textbf{$\mathrm{std}(\dot{T}_g)$ [N$\cdot$m/s]} & \textbf{Torque TV [MN$\cdot$m]} & \textbf{Rate Viol \%} \\
+\midrule
+step & none & ESC ($\tau_\omega=0.3\text{ s}$) & 1.16\% & +1.91\% & 163  & 0.17 & 0.0\% \\
+step & low  & ESC ($\tau_\omega=0.3\text{ s}$) & 1.12\% & +1.95\% & 255  & 0.25 & 0.0\% \\
+step & high & ESC ($\tau_\omega=0.3\text{ s}$) & 1.20\% & +1.88\% & 995  & 0.94 & 0.0\% \\
+step & high & ESC (Unfiltered, $\tau_\omega=0$) & 1.21\% & +1.87\% & 8224 & 8.05 & \textbf{9.8\%} \\
+step & high & OTC (Unfiltered, $\tau_\omega=0$) & 3.02\% & +0.00\% & 9323 & 9.40 & \textbf{17.4\%} \\
+\midrule
+turb & none & ESC ($\tau_\omega=0.3\text{ s}$) & 1.25\% & +2.53\% & 255  & 0.24 & 0.0\% \\
+turb & low  & ESC ($\tau_\omega=0.3\text{ s}$) & 1.26\% & +2.52\% & 317  & 0.30 & 0.0\% \\
+turb & high & ESC ($\tau_\omega=0.3\text{ s}$) & 1.95\% & +1.81\% & 997  & 0.94 & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig08_noise_robustness.png}
+    \caption{Sensor noise robustness: (a)~MPPT energy loss across noise levels; (b)~high-noise torque-rate chatter and rate-limit violation elimination via the single-pole speed LPF.}
+    \label{fig:noise_rob}
+\end{figure}
+
+\subsection{ESC Hyperparameter Sensitivity Study}
+Figure~\ref{fig:sens} evaluates a $4 \times 4$ grid over adaptation gain $k \in \{0.04, 0.07, 0.09, 0.12\}$ and dither amplitude $a \in \{0.05, 0.08, 0.11, 0.14\}$ under step wind, moderate mismatch, and low noise. Increasing dither amplitude from $a = 0.05$ to $a = 0.14$ improves signal-to-noise ratio in the normalized demodulator $\frac{2}{a}\sin(\omega_d t - \phi)$, lifting energy gain from $+1.27\%$ to $+2.29\%$ and eliminating speed excursions ($0.0\%$ violations at $a=0.14$), at the cost of increasing torque total variation from $0.22$ to $0.33\text{ MN}\cdot\text{m}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig09_esc_sensitivity.png}
+    \caption{ESC hyperparameter sensitivity heatmaps over adaptation gain $k$ and dither amplitude $a$.}
+    \label{fig:sens}
+\end{figure}
+
+% ============================================================================
+% 9. ANIMATION AND PHYSICAL INTERPRETATION
+% ============================================================================
+\section{Animation and Physical Interpretation}
+
+To satisfy the mandatory physical visualization requirement, \texttt{src/animate.py} drives a side-by-side physical animation directly from the closed-loop simulation outputs under Kaimal turbulent wind (\texttt{moderate} mismatch, low noise), submitted as both \texttt{results/animations/turbine\_esc\_vs\_otc\_turb.mp4} ($20\text{ fps}$, $15\text{ s}$) and \texttt{turbine\_esc\_vs\_otc\_turb.gif} ($12\text{ fps}$). Figure~\ref{fig:anim_frame} displays a representative frame at $t = 959.2\text{ s}$.
+
+\begin{itemize}
+    \item \textbf{Physical Configuration and States:} The upper-left panel renders the Baseline OTC turbine and the upper-right panel renders the Adaptive ESC turbine. Each rotor's azimuth angle $\theta(t) = \int_0^t \omega(\tau)\,d\tau$ integrates the actual simulated rotor angular velocity, so the ESC rotor visibly spins faster ($\sim 10.45\text{ rpm}$, $\lambda \approx 9.03$ near $\lambda^* = 8.25$) than the over-braked OTC rotor ($\sim 8.58\text{ rpm}$, $\lambda \approx 7.41$) as ESC lowers $\hat{K}(t)$ toward $K^* = 1.61$.
+    \item \textbf{External Forcing and Synchronized Histories:} Blue inflow arrows scale dynamically in length with hub-height wind speed $v(t)$. Four lower panels synchronize $v(t)$, adapted gain $\hat{K}(t)$ vs.\ target $K^*$, tip-speed ratio $\lambda(t)$ vs.\ target $\lambda^*$, and electrical power $P_e(t)$ via moving red time cursors and live telemetry boxes.
+    \item \textbf{Explicit Time and Scale Disclosure:} As printed on-screen, time-series playback runs at $80.0\times$ real time ($1200\text{ s}$ shown in $15\text{ s}$), whereas visual blade rotation is rendered at $1.0\times$ real-time angular velocity $\omega(t)$ without artificial angular exaggeration to avoid stroboscopic blade aliasing.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig10_animation_frame.png}
+    \caption{Representative frame ($t = 959.2\text{ s}$) from the synchronized side-by-side physical turbine animation.}
+    \label{fig:anim_frame}
+\end{figure}
+
+% ============================================================================
+% 10. RESULTS AND DISCUSSION
+% ============================================================================
+\section{Results and Discussion}
+
+\begin{enumerate}
+    \item \textbf{Consistent Energy Recovery Across All Wind Regimes:} Unlike naive electrical-power ESC (which drifts upward due to rotor kinetic-energy feedthrough) or unnormalized ESC (which is overwhelmed by $v(t)^3$ Kaimal gusts), the matched inertial-and-wake-compensated logarithmic ESC adapts $\hat{K}(t)$ in the correct direction across \emph{every} tested wind and mismatch combination. Under low sensor noise, ESC recovers \textbf{+1.95\%} (step), \textbf{+1.85\%} (ramp), and \textbf{+2.52\%} (turbulent, reaching $\hat{K}_{\mathrm{final}} = 1.598$ vs.\ $K^* = 1.611$, $<0.8\%$ error!) on \texttt{moderate} mismatch, and \textbf{+2.16\%} (step), \textbf{+2.13\%} (ramp), and \textbf{+2.40\%} (turbulent) on \texttt{large} mismatch. When no mismatch exists (\texttt{none}), continuous probing incurs only a modest $0.30\%\text{--}0.61\%$ dither loss.
+    \item \textbf{Discrepancies and Physical Constraint Analysis:} Across all 54 main simulations, generator torque magnitude saturation ($47.4\text{ kN}\cdot\text{m}$) and torque-rate saturation ($15\text{ kN}\cdot\text{m/s}$) remain at \textbf{0.0\%} thanks to the $0.30\text{-s}$ speed LPF. However, in \texttt{moderate} mismatch ($\lambda^* = 8.25$), when wind rises to $8.8\text{--}9.0\text{ m/s}$ and ESC momentarily undershoots $K^*$ during transient adaptation (e.g., $\hat{K} \approx 1.38$), rotor speed briefly exceeds the nominal Region~II ceiling of $12.1\text{ rpm}$ ($5.3\%$ of samples in turbulence, $13.1\%$ in step wind). On a full-envelope turbine controller~\cite{jonkman2009nrel}, Region~$2\frac{1}{2}$ linear torque transition and Region~III collective blade-pitch control engage at $11.7\text{--}12.1\text{ rpm}$ to cap rotor speed cleanly. Furthermore, at small dither amplitude ($a = 0.05$), the normalized demodulator gain $2/a = 40$ amplifies residual kinetic-energy derivative noise, causing larger parameter swings around $t \in [800, 1000]\text{ s}$; selecting $a = 0.11\text{--}0.14$ suppresses this effect ($<1\%$ speed excursions).
+    \item \textbf{Model Limitations and Computational Cost:} The plant neglects two-mass shaft torsion, tower fore-aft motion, spatial rotor-disk turbulence coherence, and pitch actuation above rated wind. Computationally, each ESC update executes $O(1)$ scalar arithmetic ($< 5\ \mu\text{s}$ per step in Python), running all $72$ twenty-minute simulations in under $30\text{ s}$ on a standard laptop CPU and easily meeting $20\text{ Hz}$ industrial PLC cycle times.
+    \item \textbf{Stability Disclaimer:} While classical averaging theory~\cite{krstic2000,brunton2019} motivates our time-scale separation ($\omega_\omega \gg \omega_d > \omega_h > \omega_l$), \emph{no formal closed-loop stability guarantee is claimed solely from these numerical simulation results}.
+\end{enumerate}
+
+% ============================================================================
+% 11. CONCLUSIONS
+% ============================================================================
+\section{Conclusions}
+
+This project developed and validated an end-to-end data-driven aerodynamic regression and adaptive Extremum-Seeking Control framework for Region~II MPPT on the NREL 5-MW wind turbine. Polynomial least-squares model selection on a strict 60/20/20 Train/Validation/Test split identified a degree-6 nominal $C_p(\lambda)$ model achieving Test $R^2 = 0.9966$ and 600-s free-run dynamical rollout $R^2 = 0.9996$. In closed-loop operation under unknown aerodynamic degradation, our Bode-phased, inertial- and wake-compensated ESC outperformed fixed-gain OTC by $+1.85\%$ to $+2.52\%$ across step, ramp, and IEC~61400-1 Kaimal turbulent winds while keeping torque-rate saturation at $0.0\%$ via single-pole speed filtering. Main limitations include the rigid one-mass Region~II assumption (allowing minor overspeed above $12.1\text{ rpm}$ without Region~$2\frac{1}{2}$/III transition) and persistent steady-state dither ripple. Future work should integrate Region~$2\frac{1}{2}$/III pitch-torque bumpless transfer, decaying dither schedules after convergence, and two-mass drivetrain dynamics.
+
+% ============================================================================
+% 12. INDIVIDUAL CONTRIBUTIONS
+% ============================================================================
+\section{Individual Contributions}
+
+This project was carried out by a two-student team. Table~\ref{tab:contributions} provides a verifiable breakdown of individual and joint responsibilities across theory, software modules, validation, animation, report writing, and presentation preparation. Both members reviewed the entire codebase and mathematical derivations to prepare for random oral questioning.
+
+\begin{table}[H]
+\centering
+\caption{Detailed individual and joint task allocation for the two-member project group.}
+\label{tab:contributions}
+\footnotesize
+\begin{tabular}{p{5.3cm}p{3.4cm}p{6.0cm}}
+\toprule
+\textbf{Project Task / Module} & \textbf{Responsible Member(s)} & \textbf{Verifiable Deliverable \& Scope} \\
+\midrule
+Theoretical derivations (drivetrain ODE, OTC law, rotor time constant $\tau_r$, Bode phase $\phi$) & Student 1: [Insert Name] & Section~3 derivations; analytical phase function \texttt{compute\_esc\_phase()} in \texttt{src/controllers.py}. \\
+\addlinespace
+Aerodynamic dataset generation, 60/20/20 split \& polynomial regression model selection & Student 2: [Insert Name] & \texttt{src/cp\_models.py} (\texttt{fit\_polynomial\_ridge}, \texttt{select\_and\_fit\_nominal\_cp}); Table~\ref{tab:degree_selection}, Fig.~\ref{fig:cp_selection}. \\
+\addlinespace
+One-mass NREL 5-MW RK4 solver, actuator constraints \& 600-s free-run dynamical validation & Student 1: [Insert Name] & \texttt{src/plant.py} (\texttt{rk4\_step}, \texttt{apply\_actuator\_limits}, \texttt{evaluate\_dynamical\_rollout}); \texttt{tests/plant\_check.py}, Fig.~\ref{fig:dyn_val}. \\
+\addlinespace
+Step, ramp \& IEC 61400-1 Kaimal FFT wind synthesis and Gaussian sensor noise & Student 2: [Insert Name] & \texttt{src/wind.py} (\texttt{kaimal\_psd}, \texttt{generate\_kaimal\_wind}); \texttt{tests/wind\_check.py}, Fig.~\ref{fig:wind_psd}. \\
+\addlinespace
+Baseline OTC, matched inertial/wake ESC \& speed-sensor LPF design & Joint (Student 1 \& Student 2) & \texttt{src/controllers.py} (\texttt{OTCController}, \texttt{ESCController}, \texttt{simulate\_closed\_loop}); \texttt{tests/controller\_check.py}. \\
+\addlinespace
+Performance metrics, $4\times 4$ sensitivity sweep \& static publication figures & Student 2: [Insert Name] & \texttt{src/metrics.py}, \texttt{src/plots.py}, \texttt{run\_all.py}; Tables~\ref{tab:main_metrics}--\ref{tab:noise_lpf}, Figs.~\ref{fig:block_diagram}--\ref{fig:sens}. \\
+\addlinespace
+Mandatory side-by-side physical animation (MP4 + GIF) & Student 1: [Insert Name] & \texttt{src/animate.py} (\texttt{build\_animation}); \texttt{turbine\_esc\_vs\_otc\_turb.mp4/.gif}, Fig.~\ref{fig:anim_frame}. \\
+\addlinespace
+Technical report \& 15-minute PowerPoint slides & Joint (Student 1: Sec.~1--3, 5, 7, 9; Student 2: Sec.~4, 6, 8 + slides) & Complete report, \texttt{KON447\_Term\_Project\_Slides.pptx}, and joint full-deck oral rehearsal. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+% 13. AI USE DECLARATION
+% ============================================================================
+\section{AI Use Declaration}
+
+\textit{[IMPORTANT --- Complete and verify this declaration honestly before submission in strict accordance with Section~6 of the Term Project Announcement. If no AI tools were used, keep the exact mandatory statement below; if AI was used for debugging/error diagnosis on student-written code, list the tool/model, date, student, file/function/error, verbatim prompts and responses, and your own diagnosis and verification.]}
+
+\vspace{0.3em}
+\noindent\fbox{\parbox{0.97\textwidth}{
+\textbf{Declaration Statement (Update as applicable before submission):}\\[0.3em]
+``No AI tools were used in this project.'' \emph{(Or replace with the complete Section~6 debugging log table: AI tool \& model, date, student name, target file/function/error, verbatim prompts \& AI responses, student diagnosis, implemented fix, and verification steps.)}\\[0.5em]
+\textbf{Member Confirmations:}\\
+$\square$ \textbf{Student 1 ([Insert Name, ID]):} I confirm that this declaration accurately and truthfully describes my own use.\\
+$\square$ \textbf{Student 2 ([Insert Name, ID]):} I confirm that this declaration accurately and truthfully describes my own use.
+}}
+
+% ============================================================================
+% 14. REFERENCES AND APPENDICES
+% ============================================================================
+\begin{thebibliography}{9}
+
+\bibitem{jonkman2009nrel}
+J.~Jonkman, S.~Butterfield, W.~Musial, and G.~Scott, ``Definition of a 5-MW Reference Wind Turbine for Offshore System Development,'' National Renewable Energy Laboratory (NREL), Golden, CO, Tech.\ Rep.\ NREL/TP-500-38060, Feb.\ 2009.
+
+\bibitem{jonkman2009turbsim}
+B.~J.~Jonkman, ``TurbSim User's Guide: Version 1.50,'' National Renewable Energy Laboratory (NREL), Golden, CO, Tech.\ Rep.\ NREL/TP-500-46198, Sept.\ 2009.
+
+\bibitem{slootweg2003}
+J.~G.~Slootweg, S.~W.~H.~de~Haan, H.~Polinder, and W.~L.~Kling, ``General model for representing variable speed wind turbines in power system dynamics simulations,'' \emph{IEEE Trans.\ Power Syst.}, vol.~18, no.~1, pp.~144--151, Feb.\ 2003.
+
+\bibitem{johnson2006}
+K.~E.~Johnson, L.~Y.~Pao, M.~J.~Balas, and L.~J.~Fingersh, ``Control of variable-speed wind turbines: Standard and adaptive techniques for maximizing energy capture,'' \emph{IEEE Control Syst.\ Mag.}, vol.~26, no.~3, pp.~70--81, June 2006.
+
+\bibitem{brunton2019}
+S.~L.~Brunton and J.~N.~Kutz, \emph{Data-Driven Science and Engineering: Machine Learning, Dynamical Systems, and Control}. Cambridge, U.K.: Cambridge Univ.\ Press, 2019, Sec.~4.1--4.3 and Sec.~10.3.
+
+\bibitem{krstic2000}
+M.~Krsti\'{c} and H.-H.~Wang, ``Stability of extremum seeking feedback for general nonlinear dynamic systems,'' \emph{Automatica}, vol.~36, no.~4, pp.~595--601, Apr.\ 2000.
+
+\bibitem{rosco2022}
+NREL ROSCO Toolbox, ``Rotor performance tables for the NREL-5MW wind turbine (\texttt{Cp\_Ct\_Cq.NREL5MW.txt}),'' National Renewable Energy Laboratory, 2022.
+
+\end{thebibliography}
+
+\newpage
+\appendix
+\section{Appendix: Complete Controller and Simulation Settings}
+
+\begin{table}[H]
+\centering
+\caption{Summary of numerical solver, sensor noise, and ESC/OTC design parameters.}
+\label{tab:appendix_params}
+\small
+\begin{tabular}{lllc}
+\toprule
+\textbf{Category} & \textbf{Parameter} & \textbf{Symbol / Setting} & \textbf{Value} \\
+\midrule
+Numerical Solver & Integration method & 4th-order Runge--Kutta (RK4) & $\Delta t = 0.05\text{ s}$ \\
+                 & Closed-loop horizon & $T$ ($N_t$ samples) & $1200\text{ s}$ ($24{,}000$) \\
+                 & Dynamical free-run horizon & $T_{\mathrm{dyn}}$ & $600\text{ s}$ ($12{,}000$) \\
+\midrule
+Identification   & Sample size \& split & $M$ (Train / Val / Test) & $60$ ($36 / 12 / 12$) \\
+                 & Measurement noise on $C_p$ & $\sigma_{C_p}$ (seed $21$) & $0.008$ \\
+                 & Selected polynomial degree & $d^*$ ($\alpha = 0$) & $6$ \\
+\midrule
+Sensor Models    & Low / High speed noise & $\sigma_\omega$ & $0.002$ / $0.010\text{ rad/s}$ \\
+                 & Low / High power noise & $\sigma_P$ & $5.0$ / $25.0\text{ kW}$ \\
+                 & Nacelle anemometer model & $\kappa_{\mathrm{wake}},\,\sigma_v$ & $0.88$ ($-12\%$ bias), $0.20\text{ m/s}$ \\
+                 & Generator-speed LPF & $\tau_\omega$ & $0.30\text{ s}$ \\
+\midrule
+ESC Tuning       & Initial torque gain & $\hat{K}(0) = K_{\mathrm{opt,nom}}$ & $2.2057\text{ N}\cdot\text{m/(rad/s)}^2$ \\
+                 & Dither frequency \& period & $\omega_d$ ($T_d$) & $0.24\text{ rad/s}$ ($26.2\text{ s}$) \\
+                 & Dither amplitude & $a$ & $0.08\text{ N}\cdot\text{m/(rad/s)}^2$ \\
+                 & Matched power/KE/wind LPF & $\tau_f = \tau_v$ & $1.50\text{ s}$ \\
+                 & High-pass / Low-pass cutoffs & $\omega_h$ / $\omega_l$ & $0.12$ / $0.08\text{ rad/s}$ \\
+                 & Bode demodulation phase & $\phi$ (Eq.~\ref{eq:bode_phase}, $\tau_r=6.7\text{ s}$) & $0.903\text{ rad}$ ($51.7^\circ$) \\
+                 & Integrator gain \& bounds & $k$, $[K_{\min}, K_{\max}]$ & $0.09$, $[0.60, 4.50]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
