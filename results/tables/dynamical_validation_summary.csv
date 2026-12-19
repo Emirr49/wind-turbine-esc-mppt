@@ -1,0 +1,2 @@
+best_degree,train_rmse,val_rmse,test_rmse,test_r2,onestep_rmse_rpm,freerun_rmse_rpm,freerun_r2
+6,0.00936,0.005829,0.008969,0.996557,0.000125,0.03601,0.99962
