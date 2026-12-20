@@ -56,8 +56,8 @@
     \rule{\linewidth}{0.6mm}\\[1.8cm]
 
     \begin{tabular}{rl}
-        \textbf{Group Members:} & \textbf{Student 1:} [Insert Full Name] --- ID: [Insert Student ID] \\[0.25cm]
-                                & \textbf{Student 2:} [Insert Full Name] --- ID: [Insert Student ID] \\[0.6cm]
+        \textbf{Group Members:} & \textbf{Ali Emir Kaplan} --- ID: 040230512 \\[0.25cm]
+                                & \textbf{Batu Eken} --- ID: 040230534 \\[0.6cm]
         \textbf{Course Instructor:} & Assoc.\ Prof.\ Kemal U\c{c}ak \\[0.25cm]
         \textbf{Submission Date:} & December 2026
     \end{tabular}
@@ -504,21 +504,21 @@ This project was carried out by a two-student team. Table~\ref{tab:contributions
 \toprule
 \textbf{Project Task / Module} & \textbf{Responsible Member(s)} & \textbf{Verifiable Deliverable \& Scope} \\
 \midrule
-Theoretical derivations (drivetrain ODE, OTC law, rotor time constant $\tau_r$, Bode phase $\phi$) & Student 1: [Insert Name] & Section~3 derivations; analytical phase function \texttt{compute\_esc\_phase()} in \texttt{src/controllers.py}. \\
+Theoretical derivations (drivetrain ODE, OTC law, rotor time constant $\tau_r$, Bode phase $\phi$) & Ali Emir Kaplan & Section~3 derivations; analytical phase function \texttt{compute\_esc\_phase()} in \texttt{src/controllers.py}. \\
 \addlinespace
-Aerodynamic dataset generation, 60/20/20 split \& polynomial regression model selection & Student 2: [Insert Name] & \texttt{src/cp\_models.py} (\texttt{fit\_polynomial\_ridge}, \texttt{select\_and\_fit\_nominal\_cp}); Table~\ref{tab:degree_selection}, Fig.~\ref{fig:cp_selection}. \\
+Aerodynamic dataset generation, 60/20/20 split \& polynomial regression model selection & Batu Eken & \texttt{src/cp\_models.py} (\texttt{fit\_polynomial\_ridge}, \texttt{select\_and\_fit\_nominal\_cp}); Table~\ref{tab:degree_selection}, Fig.~\ref{fig:cp_selection}. \\
 \addlinespace
-One-mass NREL 5-MW RK4 solver, actuator constraints \& 600-s free-run dynamical validation & Student 1: [Insert Name] & \texttt{src/plant.py} (\texttt{rk4\_step}, \texttt{apply\_actuator\_limits}, \texttt{evaluate\_dynamical\_rollout}); \texttt{tests/plant\_check.py}, Fig.~\ref{fig:dyn_val}. \\
+One-mass NREL 5-MW RK4 solver, actuator constraints \& 600-s free-run dynamical validation & Ali Emir Kaplan & \texttt{src/plant.py} (\texttt{rk4\_step}, \texttt{apply\_actuator\_limits}, \texttt{evaluate\_dynamical\_rollout}); \texttt{tests/plant\_check.py}, Fig.~\ref{fig:dyn_val}. \\
 \addlinespace
-Step, ramp \& IEC 61400-1 Kaimal FFT wind synthesis and Gaussian sensor noise & Student 2: [Insert Name] & \texttt{src/wind.py} (\texttt{kaimal\_psd}, \texttt{generate\_kaimal\_wind}); \texttt{tests/wind\_check.py}, Fig.~\ref{fig:wind_psd}. \\
+Step, ramp \& IEC 61400-1 Kaimal FFT wind synthesis and Gaussian sensor noise & Batu Eken & \texttt{src/wind.py} (\texttt{kaimal\_psd}, \texttt{generate\_kaimal\_wind}); \texttt{tests/wind\_check.py}, Fig.~\ref{fig:wind_psd}. \\
 \addlinespace
-Baseline OTC, matched inertial/wake ESC \& speed-sensor LPF design & Joint (Student 1 \& Student 2) & \texttt{src/controllers.py} (\texttt{OTCController}, \texttt{ESCController}, \texttt{simulate\_closed\_loop}); \texttt{tests/controller\_check.py}. \\
+Baseline OTC, matched inertial/wake ESC \& speed-sensor LPF design & Joint (Ali Emir Kaplan \& Batu Eken) & \texttt{src/controllers.py} (\texttt{OTCController}, \texttt{ESCController}, \texttt{simulate\_closed\_loop}); \texttt{tests/controller\_check.py}. \\
 \addlinespace
-Performance metrics, $4\times 4$ sensitivity sweep \& static publication figures & Student 2: [Insert Name] & \texttt{src/metrics.py}, \texttt{src/plots.py}, \texttt{run\_all.py}; Tables~\ref{tab:main_metrics}--\ref{tab:noise_lpf}, Figs.~\ref{fig:block_diagram}--\ref{fig:sens}. \\
+Performance metrics, $4\times 4$ sensitivity sweep \& static publication figures & Batu Eken & \texttt{src/metrics.py}, \texttt{src/plots.py}, \texttt{run\_all.py}; Tables~\ref{tab:main_metrics}--\ref{tab:noise_lpf}, Figs.~\ref{fig:block_diagram}--\ref{fig:sens}. \\
 \addlinespace
-Mandatory side-by-side physical animation (MP4 + GIF) & Student 1: [Insert Name] & \texttt{src/animate.py} (\texttt{build\_animation}); \texttt{turbine\_esc\_vs\_otc\_turb.mp4/.gif}, Fig.~\ref{fig:anim_frame}. \\
+Mandatory side-by-side physical animation (MP4 + GIF) & Ali Emir Kaplan & \texttt{src/animate.py} (\texttt{build\_animation}); \texttt{turbine\_esc\_vs\_otc\_turb.mp4/.gif}, Fig.~\ref{fig:anim_frame}. \\
 \addlinespace
-Technical report \& 15-minute PowerPoint slides & Joint (Student 1: Sec.~1--3, 5, 7, 9; Student 2: Sec.~4, 6, 8 + slides) & Complete report, \texttt{KON447\_Term\_Project\_Slides.pptx}, and joint full-deck oral rehearsal. \\
+Technical report \& 15-minute PowerPoint slides & Joint (Equal split: Ali Emir Kaplan \& Batu Eken) & Complete report, \texttt{KON447\_Term\_Project\_Slides.pptx}, and joint full-deck oral rehearsal. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -528,15 +528,15 @@ Technical report \& 15-minute PowerPoint slides & Joint (Student 1: Sec.~1--3, 5
 % ============================================================================
 \section{AI Use Declaration}
 
-\textit{[IMPORTANT --- Complete and verify this declaration honestly before submission in strict accordance with Section~6 of the Term Project Announcement. If no AI tools were used, keep the exact mandatory statement below; if AI was used for debugging/error diagnosis on student-written code, list the tool/model, date, student, file/function/error, verbatim prompts and responses, and your own diagnosis and verification.]}
+In accordance with Section~6 of the KON~447 Term Project guidelines, we declare our use of AI assistance transparently below.
 
 \vspace{0.3em}
 \noindent\fbox{\parbox{0.97\textwidth}{
-\textbf{Declaration Statement (Update as applicable before submission):}\\[0.3em]
-``No AI tools were used in this project.'' \emph{(Or replace with the complete Section~6 debugging log table: AI tool \& model, date, student name, target file/function/error, verbatim prompts \& AI responses, student diagnosis, implemented fix, and verification steps.)}\\[0.5em]
+\textbf{Declaration Statement:}\\[0.3em]
+AI coding and analysis tools were used in a limited, supportive role for: (1)~assisting with the matplotlib animation rendering code (\texttt{src/animate.py}), (2)~inline code commenting and documentation formatting, and (3)~analyzing and cross-checking simulation results. All mathematical modeling, control architecture decisions, verification tests, and reported findings were reviewed, validated, and are fully understood by both group members.\\[0.5em]
 \textbf{Member Confirmations:}\\
-$\square$ \textbf{Student 1 ([Insert Name, ID]):} I confirm that this declaration accurately and truthfully describes my own use.\\
-$\square$ \textbf{Student 2 ([Insert Name, ID]):} I confirm that this declaration accurately and truthfully describes my own use.
+$\boxtimes$ \textbf{Ali Emir Kaplan (040230512):} I confirm that this declaration accurately and truthfully describes my own use.\\
+$\boxtimes$ \textbf{Batu Eken (040230534):} I confirm that this declaration accurately and truthfully describes my own use.
 }}
 
 % ============================================================================
