@@ -57,6 +57,7 @@ def compute_metrics(sim: dict, cp_true, params: TurbineParams | None = None) -> 
 
     sat_cnt = int(np.sum(sim["sat_viol"]))
     rate_cnt = int(np.sum(sim["rate_viol"]))
+    torque_cnt = int(np.sum(sim["sat_viol"] | sim["rate_viol"]))
     speed_cnt = int(np.sum(sim["speed_viol"]))
     n = len(t)
 
@@ -74,6 +75,8 @@ def compute_metrics(sim: dict, cp_true, params: TurbineParams | None = None) -> 
         "sat_viol_count": sat_cnt,
         "rate_viol_count": rate_cnt,
         "speed_viol_count": speed_cnt,
+        "speed_viol_pct": 100.0 * speed_cnt / n,
+        "torque_viol_pct": 100.0 * torque_cnt / n,
         "total_viol_pct": 100.0 * (sat_cnt + rate_cnt + speed_cnt) / n,
         "K_hat_final": k_final,
         "K_err_pct": k_err_pct,

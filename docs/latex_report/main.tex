@@ -320,7 +320,7 @@ All identification, wind generation, filtering, numerical integration, control, 
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{Controller Hyperparameters and Time-Scale Separation:} With rotor time constant $\tau_r \approx 6.7\text{ s}$ ($\omega_{\mathrm{plant}} \approx 0.15\text{ rad/s}$), we select speed sensor LPF $\tau_\omega = 0.30\text{ s}$ ($\omega_\omega = 3.33\text{ rad/s}$), matched estimator $\tau_f = \tau_v = 1.50\text{ s}$, dither frequency $\omega_d = 0.24\text{ rad/s}$ ($T_d = 26.2\text{ s}$), dither amplitude $a = 0.08\text{ N}\cdot\text{m/(rad/s)}^2$ ($3.6\%$ of $K_{\mathrm{nom}}$), HPF cutoff $\omega_h = 0.12\text{ rad/s}$, LPF cutoff $\omega_l = 0.08\text{ rad/s}$, and integrator gain $k = 0.09$ (providing critically damped parameter adaptation without boundary overshoot). All results are reproduced from the repository root via \texttt{python run\_all.py}.
+\textbf{Controller Hyperparameters and Time-Scale Separation:} With rotor time constant $\tau_r \approx 6.7\text{ s}$ ($\omega_{\mathrm{plant}} \approx 0.15\text{ rad/s}$), we select speed sensor LPF $\tau_\omega = 0.30\text{ s}$ ($\omega_\omega = 3.33\text{ rad/s}$), matched estimator $\tau_f = \tau_v = 1.50\text{ s}$, dither frequency $\omega_d = 0.24\text{ rad/s}$ ($T_d = 26.2\text{ s}$), dither amplitude $a = 0.14\text{ N}\cdot\text{m/(rad/s)}^2$ ($6.4\%$ of $K_{\mathrm{nom}}$), HPF cutoff $\omega_h = 0.12\text{ rad/s}$, LPF cutoff $\omega_l = 0.08\text{ rad/s}$, and integrator gain $k = 0.09$. Because $C_p(\lambda)$ is relatively flat near its peak, $\hat{K}(t)$ exhibits slow wandering around the optimum rather than tight deadbeat locking. All results are reproduced from the repository root via \texttt{python run\_all.py}.
 
 % ============================================================================
 % 8. SIMULATION STUDIES
@@ -344,7 +344,7 @@ Closed-loop evaluations span $3 \text{ winds} \times 3 \text{ mismatches} \times
     \item \textbf{Ramp Wind:} $7.4 \to 9.0\text{ m/s}$ linear ramp over $t \in [120, 1000]\text{ s}$.
     \item \textbf{Kaimal Turbulent Wind:} $\bar{v} = 8.2\text{ m/s}$, $\mathrm{TI} = 10\%$, $L_u = 340.2\text{ m}$, seed~$42$ (verified against theoretical IEC~61400-1 PSD in Figure~\ref{fig:wind_psd}).
 \end{enumerate}
-Additive Gaussian sensor noise levels are \texttt{none} ($0, 0$), \texttt{low} ($\sigma_\omega = 0.002\text{ rad/s}$, $\sigma_P = 5\text{ kW}$), and \texttt{high} ($\sigma_\omega = 0.010\text{ rad/s}$, $\sigma_P = 25\text{ kW}$), while the nacelle anemometer always retains $-12\%$ wake bias and $\sigma_v = 0.20\text{ m/s}$ noise. Convergence time $t_{\mathrm{conv}}$ is defined as the first instant where the 30-s causal moving-average $\bar{C}_p(t)$ remains within $1\%$ of true $C_{p,\max}^*$ continuously for $60\text{ s}$.
+Additive Gaussian sensor noise levels are \texttt{none} ($0, 0$), \texttt{low} ($\sigma_\omega = 0.002\text{ rad/s}$, $\sigma_P = 5\text{ kW}$), and \texttt{high} ($\sigma_\omega = 0.010\text{ rad/s}$, $\sigma_P = 25\text{ kW}$), while the nacelle anemometer always retains $-12\%$ wake bias and $\sigma_v = 0.20\text{ m/s}$ noise. Convergence time $t_{\mathrm{conv}}$ is defined as the first instant where the 30-s causal moving-average $\bar{C}_p(t)$ remains within $1\%$ of true $C_{p,\max}^*$ continuously for $60\text{ s}$. Because this metric uses a $1\%$ $C_p$ band around a flat aerodynamic peak, $t_{\mathrm{conv}}$ can read $0.0\text{ s}$ even when $\hat{K}(t)$ drifts from $K^*$; readers should therefore consult the \textbf{$K$ Err \%} column in Table~\ref{tab:main_metrics} to assess parameter tracking accuracy.
 
 \begin{figure}[H]
     \centering
@@ -355,33 +355,34 @@ Additive Gaussian sensor noise levels are \texttt{none} ($0, 0$), \texttt{low} (
 
 \begin{table}[H]
 \centering
-\caption{Closed-loop MPPT performance summary under low measurement noise ($T = 1200\text{ s}$).}
+\caption{Closed-loop MPPT performance summary under low measurement noise ($T = 1200\text{ s}$, $a = 0.14$).}
 \label{tab:main_metrics}
-\footnotesize
-\begin{tabular}{lllcccccccc}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{lllcccccccccc}
 \toprule
-\textbf{Wind} & \textbf{Mismatch} & \textbf{Ctrl} & \textbf{$E_e$ [MWh]} & \textbf{Ideal Loss} & \textbf{Gain vs OTC} & \textbf{$t_{\mathrm{conv}}$ [s]} & \textbf{RMS $\lambda$ Err} & \textbf{$\hat{K}_{\mathrm{final}}$} & \textbf{$\mathrm{std}(\dot{T}_g)$} & \textbf{Viol \%} \\
+\textbf{Wind} & \textbf{Mismatch} & \textbf{Ctrl} & \textbf{$E_e$ [MWh]} & \textbf{Ideal Loss} & \textbf{Gain vs OTC} & \textbf{$t_{\mathrm{conv}}$ [s]} & \textbf{RMS $\lambda$} & \textbf{$\hat{K}_{\mathrm{final}}$} & \textbf{$K$ Err \%} & \textbf{$\mathrm{std}(\dot{T}_g)$} & \textbf{Spd Viol} & \textbf{Trq Viol} \\
 \midrule
-step & none     & OTC & 0.7033 & 0.27\% & +0.00\% & 0.0   & 0.064 & 2.206 & 259 & 0.0\% \\
-step & none     & ESC & 0.6995 & 0.81\% & $-$0.54\% & 0.0   & 0.438 & 1.747 & 284 & 0.0\% \\
-step & moderate & OTC & 0.6292 & 3.01\% & +0.00\% & N/A   & 0.898 & 2.206 & 248 & 0.0\% \\
-step & moderate & ESC & 0.6415 & 1.12\% & \textbf{+1.95\%} & 125.0 & 0.505 & 1.384 & 255 & 13.1\% \\
-step & large    & OTC & 0.5569 & 3.70\% & +0.00\% & N/A   & 0.801 & 2.206 & 240 & 0.0\% \\
-step & large    & ESC & 0.5689 & 1.61\% & \textbf{+2.16\%} & 430.8 & 0.584 & 2.654 & 289 & 0.0\% \\
+step & none     & OTC & 0.7033 & 0.27\% & +0.00\% & 0.0   & 0.064 & 2.206 & 0.00\%  & 259 & 0.0\% & 0.0\% \\
+step & none     & ESC & 0.7018 & 0.48\% & $-$0.21\% & 0.0   & 0.255 & 1.933 & 12.36\% & 335 & 0.0\% & 0.0\% \\
+step & moderate & OTC & 0.6292 & 3.01\% & +0.00\% & N/A   & 0.898 & 2.206 & 36.91\% & 248 & 0.0\% & 0.0\% \\
+step & moderate & ESC & 0.6435 & 0.82\% & \textbf{+2.27\%} & 129.2 & 0.368 & 1.475 & 8.43\%  & 333 & 0.0\% & 0.0\% \\
+step & large    & OTC & 0.5569 & 3.70\% & +0.00\% & N/A   & 0.801 & 2.206 & 32.76\% & 240 & 0.0\% & 0.0\% \\
+step & large    & ESC & 0.5726 & 0.99\% & \textbf{+2.81\%} & 393.5 & 0.462 & 2.895 & 11.74\% & 322 & 0.0\% & 0.0\% \\
 \midrule
-ramp & none     & OTC & 0.6424 & 0.33\% & +0.00\% & 0.0   & 0.010 & 2.206 & 246 & 0.0\% \\
-ramp & none     & ESC & 0.6385 & 0.93\% & $-$0.61\% & 0.0   & 0.435 & 1.744 & 268 & 0.0\% \\
-ramp & moderate & OTC & 0.5748 & 3.06\% & +0.00\% & N/A   & 0.897 & 2.206 & 237 & 0.0\% \\
-ramp & moderate & ESC & 0.5854 & 1.26\% & \textbf{+1.85\%} & 125.1 & 0.499 & 1.384 & 242 & 15.9\% \\
-ramp & large    & OTC & 0.5087 & 3.74\% & +0.00\% & N/A   & 0.797 & 2.206 & 228 & 0.0\% \\
-ramp & large    & ESC & 0.5196 & 1.68\% & \textbf{+2.13\%} & 407.7 & 0.578 & 2.651 & 275 & 0.0\% \\
+ramp & none     & OTC & 0.6424 & 0.33\% & +0.00\% & 0.0   & 0.010 & 2.206 & 0.00\%  & 246 & 0.0\% & 0.0\% \\
+ramp & none     & ESC & 0.6408 & 0.57\% & $-$0.24\% & 0.0   & 0.248 & 1.929 & 12.54\% & 318 & 0.0\% & 0.0\% \\
+ramp & moderate & OTC & 0.5748 & 3.06\% & +0.00\% & N/A   & 0.897 & 2.206 & 36.91\% & 237 & 0.0\% & 0.0\% \\
+ramp & moderate & ESC & 0.5875 & 0.91\% & \textbf{+2.21\%} & 129.5 & 0.358 & 1.473 & 8.54\%  & 317 & 2.2\% & 0.0\% \\
+ramp & large    & OTC & 0.5087 & 3.74\% & +0.00\% & N/A   & 0.797 & 2.206 & 32.76\% & 228 & 0.0\% & 0.0\% \\
+ramp & large    & ESC & 0.5230 & 1.04\% & \textbf{+2.80\%} & 379.7 & 0.459 & 2.889 & 11.92\% & 306 & 0.0\% & 0.0\% \\
 \midrule
-turb & none     & OTC & 0.6377 & 0.45\% & +0.00\% & 0.0   & 0.423 & 2.206 & 397 & 0.0\% \\
-turb & none     & ESC & 0.6358 & 0.74\% & $-$0.30\% & 0.0   & 0.589 & 1.952 & 396 & 0.7\% \\
-turb & moderate & OTC & 0.5676 & 3.69\% & +0.00\% & N/A   & 0.966 & 2.206 & 343 & 0.0\% \\
-turb & moderate & ESC & 0.5819 & 1.26\% & \textbf{+2.52\%} & 42.7  & 0.695 & 1.598 & 317 & 5.3\% \\
-turb & large    & OTC & 0.5062 & 3.64\% & +0.00\% & N/A   & 0.921 & 2.206 & 364 & 0.0\% \\
-turb & large    & ESC & 0.5183 & 1.33\% & \textbf{+2.40\%} & 437.1 & 0.586 & 2.939 & 442 & 6.4\% \\
+turb & none     & OTC & 0.6377 & 0.45\% & +0.00\% & 0.0   & 0.423 & 2.206 & 0.00\%  & 397 & 0.0\% & 0.0\% \\
+turb & none     & ESC & 0.6365 & 0.64\% & $-$0.19\% & 0.0   & 0.519 & 1.952 & 11.49\% & 427 & 0.0\% & 0.0\% \\
+turb & moderate & OTC & 0.5676 & 3.69\% & +0.00\% & N/A   & 0.966 & 2.206 & 36.91\% & 343 & 0.0\% & 0.0\% \\
+turb & moderate & ESC & 0.5825 & 1.16\% & \textbf{+2.62\%} & 437.4 & 0.629 & 1.507 & 6.45\%  & 370 & 4.1\% & 0.0\% \\
+turb & large    & OTC & 0.5062 & 3.64\% & +0.00\% & N/A   & 0.921 & 2.206 & 32.76\% & 364 & 0.0\% & 0.0\% \\
+turb & large    & ESC & 0.5199 & 1.02\% & \textbf{+2.71\%} & 438.7 & 0.522 & 2.953 & 9.99\%  & 452 & 5.2\% & 0.0\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -408,26 +409,26 @@ turb & large    & ESC & 0.5183 & 1.33\% & \textbf{+2.40\%} & 437.1 & 0.586 & 2.9
 \end{figure}
 
 \subsection{Measurement Noise Robustness and Speed-Sensor LPF Ablation}
-Table~\ref{tab:noise_lpf} and Figure~\ref{fig:noise_rob} quantify robustness across all three noise regimes for \texttt{moderate} mismatch, along with an ablation removing the generator-speed LPF ($\tau_\omega = 0\text{ s}$ vs.\ $\tau_\omega = 0.30\text{ s}$) under high noise. Without speed filtering, quadratic amplification of $\sigma_\omega = 0.010\text{ rad/s}$ causes $\mathrm{std}(\dot{T}_g) = 9{,}323\text{ N}\cdot\text{m/s}$ ($17.4\%$ torque-rate limit violations) on OTC and $8{,}224\text{ N}\cdot\text{m/s}$ ($9.8\%$ violations) on ESC. Introducing the $0.30\text{-s}$ LPF reduces torque-rate standard deviation by nearly an order of magnitude ($\sim 1{,}000\text{ N}\cdot\text{m/s}$) and eliminates torque-rate and magnitude saturation violations (\textbf{0.0\%} across all 54 main runs).
+Table~\ref{tab:noise_lpf} and Figure~\ref{fig:noise_rob} quantify robustness across all three noise regimes for \texttt{moderate} mismatch, along with an ablation removing the generator-speed LPF ($\tau_\omega = 0\text{ s}$ vs.\ $\tau_\omega = 0.30\text{ s}$) under high noise. Without speed filtering, quadratic amplification of $\sigma_\omega = 0.010\text{ rad/s}$ causes $\mathrm{std}(\dot{T}_g) = 9{,}323\text{ N}\cdot\text{m/s}$ ($17.4\%$ torque-rate limit violations) on OTC and $8{,}383\text{ N}\cdot\text{m/s}$ ($10.6\%$ violations) on ESC. Introducing the $0.30\text{-s}$ LPF reduces torque-rate standard deviation by nearly an order of magnitude ($\sim 1{,}039\text{ N}\cdot\text{m/s}$ on ESC, $1{,}223\text{ N}\cdot\text{m/s}$ on OTC) and eliminates torque-rate and magnitude saturation violations (\textbf{0.0\%} across all 54 main runs).
 
 \begin{table}[H]
 \centering
-\caption{Measurement noise robustness (\texttt{moderate} mismatch) and high-noise speed-LPF ablation.}
+\caption{Measurement noise robustness (\texttt{moderate} mismatch, $a = 0.14$) and high-noise speed-LPF ablation.}
 \label{tab:noise_lpf}
 \footnotesize
 \begin{tabular}{lllccccc}
 \toprule
 \textbf{Wind} & \textbf{Noise Level} & \textbf{Controller} & \textbf{Ideal Loss} & \textbf{Gain vs OTC} & \textbf{$\mathrm{std}(\dot{T}_g)$ [N$\cdot$m/s]} & \textbf{Torque TV [MN$\cdot$m]} & \textbf{Rate Viol \%} \\
 \midrule
-step & none & ESC ($\tau_\omega=0.3\text{ s}$) & 1.16\% & +1.91\% & 163  & 0.17 & 0.0\% \\
-step & low  & ESC ($\tau_\omega=0.3\text{ s}$) & 1.12\% & +1.95\% & 255  & 0.25 & 0.0\% \\
-step & high & ESC ($\tau_\omega=0.3\text{ s}$) & 1.20\% & +1.88\% & 995  & 0.94 & 0.0\% \\
-step & high & ESC (Unfiltered, $\tau_\omega=0$) & 1.21\% & +1.87\% & 8224 & 8.05 & \textbf{9.8\%} \\
-step & high & OTC (Unfiltered, $\tau_\omega=0$) & 3.02\% & +0.00\% & 9323 & 9.40 & \textbf{17.4\%} \\
+step & none & ESC ($\tau_\omega=0.3\text{ s}$) & 0.84\% & +2.24\% & 265  & 0.28 & 0.0\% \\
+step & low  & ESC ($\tau_\omega=0.3\text{ s}$) & 0.82\% & +2.27\% & 333  & 0.33 & 0.0\% \\
+step & high & ESC ($\tau_\omega=0.3\text{ s}$) & 0.79\% & +2.30\% & 1039 & 0.99 & 0.0\% \\
+step & high & ESC (Unfiltered, $\tau_\omega=0$) & 0.80\% & +2.29\% & 8383 & 8.34 & \textbf{10.6\%} \\
+step & high & OTC (Unfiltered, $\tau_\omega=0$) & 3.02\% & +0.00\% & 9323 & 9.46 & \textbf{17.4\%} \\
 \midrule
-turb & none & ESC ($\tau_\omega=0.3\text{ s}$) & 1.25\% & +2.53\% & 255  & 0.24 & 0.0\% \\
-turb & low  & ESC ($\tau_\omega=0.3\text{ s}$) & 1.26\% & +2.52\% & 317  & 0.30 & 0.0\% \\
-turb & high & ESC ($\tau_\omega=0.3\text{ s}$) & 1.95\% & +1.81\% & 997  & 0.94 & 0.0\% \\
+turb & none & ESC ($\tau_\omega=0.3\text{ s}$) & 1.17\% & +2.61\% & 318  & 0.31 & 0.0\% \\
+turb & low  & ESC ($\tau_\omega=0.3\text{ s}$) & 1.16\% & +2.62\% & 370  & 0.36 & 0.0\% \\
+turb & high & ESC ($\tau_\omega=0.3\text{ s}$) & 1.33\% & +2.45\% & 1019 & 0.97 & 0.0\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -440,7 +441,7 @@ turb & high & ESC ($\tau_\omega=0.3\text{ s}$) & 1.95\% & +1.81\% & 997  & 0.94 
 \end{figure}
 
 \subsection{ESC Hyperparameter Sensitivity Study}
-Figure~\ref{fig:sens} evaluates a $4 \times 4$ grid over adaptation gain $k \in \{0.04, 0.07, 0.09, 0.12\}$ and dither amplitude $a \in \{0.05, 0.08, 0.11, 0.14\}$ under step wind, moderate mismatch, and low noise. Increasing dither amplitude from $a = 0.05$ to $a = 0.14$ improves signal-to-noise ratio in the normalized demodulator $\frac{2}{a}\sin(\omega_d t - \phi)$, lifting energy gain from $+1.27\%$ to $+2.29\%$ and eliminating speed excursions ($0.0\%$ violations at $a=0.14$), at the cost of increasing torque total variation from $0.22$ to $0.33\text{ MN}\cdot\text{m}$.
+Figure~\ref{fig:sens} evaluates a $4 \times 4$ grid over adaptation gain $k \in \{0.04, 0.07, 0.09, 0.12\}$ and dither amplitude $a \in \{0.05, 0.08, 0.11, 0.14\}$ under step wind, moderate mismatch, and low noise. Increasing dither amplitude from $a = 0.05$ to $a = 0.14$ improves signal-to-noise ratio in the normalized demodulator $\frac{2}{a}\sin(\omega_d t - \phi)$, lifting energy gain from $+1.27\%$ to $+2.29\%$ and eliminating speed excursions ($0.0\%$ violations at $a=0.14$ for $k \le 0.09$), at the cost of increasing torque total variation from $0.22$ to $0.33\text{ MN}\cdot\text{m}$. Based on this sweep, we selected $a = 0.14$ (with $k = 0.09$) as the nominal ESC operating point because it achieves the highest energy recovery ($+2.27\%$) with zero speed violations ($0.0\%$) on the sweep scenario, trading slightly higher torque total variation ($0.33\text{ MN}\cdot\text{m}$) for substantially improved tracking accuracy and constraint margin.
 
 \begin{figure}[H]
     \centering
@@ -457,7 +458,7 @@ Figure~\ref{fig:sens} evaluates a $4 \times 4$ grid over adaptation gain $k \in 
 To satisfy the mandatory physical visualization requirement, \texttt{src/animate.py} drives a side-by-side physical animation directly from the closed-loop simulation outputs under Kaimal turbulent wind (\texttt{moderate} mismatch, low noise), submitted as both \texttt{results/animations/turbine\_esc\_vs\_otc\_turb.mp4} ($20\text{ fps}$, $15\text{ s}$) and \texttt{turbine\_esc\_vs\_otc\_turb.gif} ($12\text{ fps}$). Figure~\ref{fig:anim_frame} displays a representative frame at $t = 959.2\text{ s}$.
 
 \begin{itemize}
-    \item \textbf{Physical Configuration and States:} The upper-left panel renders the Baseline OTC turbine and the upper-right panel renders the Adaptive ESC turbine. Each rotor's azimuth angle $\theta(t) = \int_0^t \omega(\tau)\,d\tau$ integrates the actual simulated rotor angular velocity, so the ESC rotor visibly spins faster ($\sim 10.45\text{ rpm}$, $\lambda \approx 9.03$ near $\lambda^* = 8.25$) than the over-braked OTC rotor ($\sim 8.58\text{ rpm}$, $\lambda \approx 7.41$) as ESC lowers $\hat{K}(t)$ toward $K^* = 1.61$.
+    \item \textbf{Physical Configuration and States:} The upper-left panel renders the Baseline OTC turbine and the upper-right panel renders the Adaptive ESC turbine. Each rotor's azimuth angle $\theta(t) = \int_0^t \omega(\tau)\,d\tau$ integrates the actual simulated rotor angular velocity, so the ESC rotor visibly spins faster ($\sim 10.32\text{ rpm}$, $\lambda \approx 8.85$ near $\lambda^* = 8.25$) than the over-braked OTC rotor ($\sim 8.58\text{ rpm}$, $\lambda \approx 7.36$) as ESC lowers $\hat{K}(t)$ toward $K^* = 1.61$.
     \item \textbf{External Forcing and Synchronized Histories:} Blue inflow arrows scale dynamically in length with hub-height wind speed $v(t)$. Four lower panels synchronize $v(t)$, adapted gain $\hat{K}(t)$ vs.\ target $K^*$, tip-speed ratio $\lambda(t)$ vs.\ target $\lambda^*$, and electrical power $P_e(t)$ via moving red time cursors and live telemetry boxes.
     \item \textbf{Explicit Time and Scale Disclosure:} As printed on-screen, time-series playback runs at $80.0\times$ real time ($1200\text{ s}$ shown in $15\text{ s}$), whereas visual blade rotation is rendered at $1.0\times$ real-time angular velocity $\omega(t)$ without artificial angular exaggeration to avoid stroboscopic blade aliasing.
 \end{itemize}
@@ -475,8 +476,8 @@ To satisfy the mandatory physical visualization requirement, \texttt{src/animate
 \section{Results and Discussion}
 
 \begin{enumerate}
-    \item \textbf{Consistent Energy Recovery Across All Wind Regimes:} Unlike naive electrical-power ESC (which drifts upward due to rotor kinetic-energy feedthrough) or unnormalized ESC (which is overwhelmed by $v(t)^3$ Kaimal gusts), the matched inertial-and-wake-compensated logarithmic ESC adapts $\hat{K}(t)$ in the correct direction across \emph{every} tested wind and mismatch combination. Under low sensor noise, ESC recovers \textbf{+1.95\%} (step), \textbf{+1.85\%} (ramp), and \textbf{+2.52\%} (turbulent, reaching $\hat{K}_{\mathrm{final}} = 1.598$ vs.\ $K^* = 1.611$, $<0.8\%$ error!) on \texttt{moderate} mismatch, and \textbf{+2.16\%} (step), \textbf{+2.13\%} (ramp), and \textbf{+2.40\%} (turbulent) on \texttt{large} mismatch. When no mismatch exists (\texttt{none}), continuous probing incurs only a modest $0.30\%\text{--}0.61\%$ dither loss.
-    \item \textbf{Discrepancies and Physical Constraint Analysis:} Across all 54 main simulations, generator torque magnitude saturation ($47.4\text{ kN}\cdot\text{m}$) and torque-rate saturation ($15\text{ kN}\cdot\text{m/s}$) remain at \textbf{0.0\%} thanks to the $0.30\text{-s}$ speed LPF. However, in \texttt{moderate} mismatch ($\lambda^* = 8.25$), when wind rises to $8.8\text{--}9.0\text{ m/s}$ and ESC momentarily undershoots $K^*$ during transient adaptation (e.g., $\hat{K} \approx 1.38$), rotor speed briefly exceeds the nominal Region~II ceiling of $12.1\text{ rpm}$ ($5.3\%$ of samples in turbulence, $13.1\%$ in step wind). On a full-envelope turbine controller~\cite{jonkman2009nrel}, Region~$2\frac{1}{2}$ linear torque transition and Region~III collective blade-pitch control engage at $11.7\text{--}12.1\text{ rpm}$ to cap rotor speed cleanly. Furthermore, at small dither amplitude ($a = 0.05$), the normalized demodulator gain $2/a = 40$ amplifies residual kinetic-energy derivative noise, causing larger parameter swings around $t \in [800, 1000]\text{ s}$; selecting $a = 0.11\text{--}0.14$ suppresses this effect ($<1\%$ speed excursions).
+    \item \textbf{Consistent Energy Recovery Across All Wind Regimes:} Unlike naive electrical-power ESC (which drifts upward due to rotor kinetic-energy feedthrough) or unnormalized ESC (which is overwhelmed by $v(t)^3$ Kaimal gusts), the matched inertial-and-wake-compensated logarithmic ESC adapts $\hat{K}(t)$ in the correct direction across \emph{every} tested wind and mismatch combination. Under low sensor noise ($a = 0.14$), ESC recovers \textbf{+2.27\%} (step), \textbf{+2.21\%} (ramp), and \textbf{+2.62\%} (turbulent, reaching $\hat{K}_{\mathrm{final}} = 1.507$ vs.\ $K^* = 1.611$, $6.5\%$ error) on \texttt{moderate} mismatch, and \textbf{+2.81\%} (step), \textbf{+2.80\%} (ramp), and \textbf{+2.71\%} (turbulent, $\hat{K}_{\mathrm{final}} = 2.953$ vs.\ $K^* = 3.281$, $10.0\%$ error) on \texttt{large} mismatch. When no mismatch exists (\texttt{none}), continuous probing incurs only a $0.19\%\text{--}0.24\%$ dither loss.
+    \item \textbf{Steady Parameter Bias and Physical Constraint Analysis:} Across all 54 main simulations, generator torque magnitude saturation ($47.4\text{ kN}\cdot\text{m}$) and torque-rate saturation ($15\text{ kN}\cdot\text{m/s}$) remain at \textbf{0.0\%} thanks to the $0.30\text{-s}$ speed LPF. Across the tested scenarios, ESC settles with a small steady bias below $K^*$ ($6.5\%\text{--}12.5\%$ under low noise) rather than converging exactly to $K^*$. This steady bias arises from residual dither-correlated terms in the nonlinear estimator/demodulator loop and scales roughly as $1/a$: in the sensitivity sweep at $k = 0.09$, the product $(K\text{ error}) \times a \approx 1.05\text{--}1.18$ remains nearly constant ($21.0\% \times 0.05 = 1.05$, $14.1\% \times 0.08 = 1.13$, $10.5\% \times 0.11 = 1.16$, and $8.4\% \times 0.14 = 1.18$). Selecting $a = 0.14$ reduces this bias enough to eliminate rotor overspeed ($> 12.1\text{ rpm}$) completely on all low-noise \texttt{step} runs ($0.0\%$) and all \texttt{none}-mismatch runs ($0.0\%$), leaving residual overspeed only on \texttt{ramp/moderate} ($2.2\%$), \texttt{turb/moderate} ($4.1\%$), and \texttt{turb/large} ($5.2\%$) under low noise (and $0.7\%\text{--}5.9\%$ in the corresponding high-noise mismatch runs). On a full-envelope turbine controller~\cite{jonkman2009nrel}, Region~$2\frac{1}{2}$ linear torque transition and Region~III collective blade-pitch control engage at $11.7\text{--}12.1\text{ rpm}$ to cap rotor speed cleanly.
     \item \textbf{Model Limitations and Computational Cost:} The plant neglects two-mass shaft torsion, tower fore-aft motion, spatial rotor-disk turbulence coherence, and pitch actuation above rated wind. Computationally, each ESC update executes $O(1)$ scalar arithmetic ($< 5\ \mu\text{s}$ per step in Python), running all $72$ twenty-minute simulations in under $30\text{ s}$ on a standard laptop CPU and easily meeting $20\text{ Hz}$ industrial PLC cycle times.
     \item \textbf{Stability Disclaimer:} While classical averaging theory~\cite{krstic2000,brunton2019} motivates our time-scale separation ($\omega_\omega \gg \omega_d > \omega_h > \omega_l$), \emph{no formal closed-loop stability guarantee is claimed solely from these numerical simulation results}.
 \end{enumerate}
@@ -486,7 +487,7 @@ To satisfy the mandatory physical visualization requirement, \texttt{src/animate
 % ============================================================================
 \section{Conclusions}
 
-This project developed and validated an end-to-end data-driven aerodynamic regression and adaptive Extremum-Seeking Control framework for Region~II MPPT on the NREL 5-MW wind turbine. Polynomial least-squares model selection on a strict 60/20/20 Train/Validation/Test split identified a degree-6 nominal $C_p(\lambda)$ model achieving Test $R^2 = 0.9966$ and 600-s free-run dynamical rollout $R^2 = 0.9996$. In closed-loop operation under unknown aerodynamic degradation, our Bode-phased, inertial- and wake-compensated ESC outperformed fixed-gain OTC by $+1.85\%$ to $+2.52\%$ across step, ramp, and IEC~61400-1 Kaimal turbulent winds while keeping torque-rate saturation at $0.0\%$ via single-pole speed filtering. Main limitations include the rigid one-mass Region~II assumption (allowing minor overspeed above $12.1\text{ rpm}$ without Region~$2\frac{1}{2}$/III transition) and persistent steady-state dither ripple. Future work should integrate Region~$2\frac{1}{2}$/III pitch-torque bumpless transfer, decaying dither schedules after convergence, and two-mass drivetrain dynamics.
+This project developed and validated an end-to-end data-driven aerodynamic regression and adaptive Extremum-Seeking Control framework for Region~II MPPT on the NREL 5-MW wind turbine. Polynomial least-squares model selection on a strict 60/20/20 Train/Validation/Test split identified a degree-6 nominal $C_p(\lambda)$ model achieving Test $R^2 = 0.9966$ and 600-s free-run dynamical rollout $R^2 = 0.9996$. In closed-loop operation under unknown aerodynamic degradation, our Bode-phased, inertial- and wake-compensated ESC ($a = 0.14$, $k = 0.09$) outperformed fixed-gain OTC by $+2.21\%$ to $+2.81\%$ across step, ramp, and IEC~61400-1 Kaimal turbulent winds while keeping torque-rate saturation at $0.0\%$ via single-pole speed filtering. Main limitations include the rigid one-mass Region~II assumption (allowing minor overspeed above $12.1\text{ rpm}$ on ramp/turbulent mismatch runs without Region~$2\frac{1}{2}$/III transition) and a small steady parameter bias ($6.5\%\text{--}12.5\%$) plus persistent dither ripple. Future work should integrate Region~$2\frac{1}{2}$/III pitch-torque bumpless transfer, decaying dither schedules after convergence, and two-mass drivetrain dynamics.
 
 % ============================================================================
 % 12. INDIVIDUAL CONTRIBUTIONS
@@ -518,7 +519,7 @@ Performance metrics, $4\times 4$ sensitivity sweep \& static publication figures
 \addlinespace
 Mandatory side-by-side physical animation (MP4 + GIF) & Ali Emir Kaplan & \texttt{src/animate.py} (\texttt{build\_animation}); \texttt{turbine\_esc\_vs\_otc\_turb.mp4/.gif}, Fig.~\ref{fig:anim_frame}. \\
 \addlinespace
-Technical report \& 15-minute PowerPoint slides & Joint (Equal split: Ali Emir Kaplan \& Batu Eken) & Complete report, \texttt{KON447\_Term\_Project\_Slides.pptx}, and joint full-deck oral rehearsal. \\
+Technical report \& 8-minute presentation & Joint (Equal split: Ali Emir Kaplan \& Batu Eken) & Complete report, \texttt{KON447\_Term\_Project\_Slides.pptx}, and joint full-deck oral rehearsal. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -595,7 +596,7 @@ Sensor Models    & Low / High speed noise & $\sigma_\omega$ & $0.002$ / $0.010\t
 \midrule
 ESC Tuning       & Initial torque gain & $\hat{K}(0) = K_{\mathrm{opt,nom}}$ & $2.2057\text{ N}\cdot\text{m/(rad/s)}^2$ \\
                  & Dither frequency \& period & $\omega_d$ ($T_d$) & $0.24\text{ rad/s}$ ($26.2\text{ s}$) \\
-                 & Dither amplitude & $a$ & $0.08\text{ N}\cdot\text{m/(rad/s)}^2$ \\
+                 & Dither amplitude & $a$ & $0.14\text{ N}\cdot\text{m/(rad/s)}^2$ \\
                  & Matched power/KE/wind LPF & $\tau_f = \tau_v$ & $1.50\text{ s}$ \\
                  & High-pass / Low-pass cutoffs & $\omega_h$ / $\omega_l$ & $0.12$ / $0.08\text{ rad/s}$ \\
                  & Bode demodulation phase & $\phi$ (Eq.~\ref{eq:bode_phase}, $\tau_r=6.7\text{ s}$) & $0.903\text{ rad}$ ($51.7^\circ$) \\

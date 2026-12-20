@@ -38,8 +38,8 @@ class ESCConfig:
     """Hyperparameters for perturbation-based ESC adapting torque gain K."""
     K_init: float            # Initial nominal torque gain [N*m/(rad/s)^2]
     omega_d: float = 0.24    # Dither frequency [rad/s] (period T_d = 26.2 s)
-    a: float = 0.08          # Dither amplitude on K [N*m/(rad/s)^2]
-    k_gain: float = 0.09     # Integrator adaptation gain (critically damped loop)
+    a: float = 0.14          # Dither amplitude on K [N*m/(rad/s)^2]
+    k_gain: float = 0.09     # Integrator adaptation gain
     omega_h: float = 0.12    # High-pass filter cutoff [rad/s]
     omega_l: float = 0.08    # Low-pass filter cutoff [rad/s]
     tau_f: float = 1.50      # Matched power/KE/wind LPF time constant [s]
